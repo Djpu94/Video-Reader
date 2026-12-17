@@ -28,6 +28,27 @@ export interface FakeYouTubeOptions {
   transcript?: boolean;
   /** Líneas que el reproductor pinta en pantalla, una cada 250 ms, con CC activado. */
   screenLines?: string[];
+  /** El <video> reproduce un WAV silencioso de 30 s (el tiempo avanza de verdad). */
+  playableMedia?: boolean;
+}
+
+/** WAV PCM 8 bits mono de silencio. */
+export function silentWav(seconds: number, sampleRate = 8_000): Buffer {
+  const samples = seconds * sampleRate;
+  const buf = Buffer.alloc(44 + samples, 128);
+  buf.write('RIFF', 0);
+  buf.writeUInt32LE(36 + samples, 4);
+  buf.write('WAVEfmt ', 8);
+  buf.writeUInt32LE(16, 16);
+  buf.writeUInt16LE(1, 20); // PCM
+  buf.writeUInt16LE(1, 22); // mono
+  buf.writeUInt32LE(sampleRate, 24);
+  buf.writeUInt32LE(sampleRate, 28);
+  buf.writeUInt16LE(1, 32);
+  buf.writeUInt16LE(8, 34);
+  buf.write('data', 36);
+  buf.writeUInt32LE(samples, 40);
+  return buf;
 }
 
 function playerHtml(opts: FakeYouTubeOptions): string {
@@ -55,7 +76,7 @@ function playerHtml(opts: FakeYouTubeOptions): string {
 <html><head><title>Fake YouTube</title></head>
 <body>
 <div id="movie_player">
-  <video></video>
+  <video${opts.playableMedia ? ' src="/fake-media.wav" preload="auto"' : ''}></video>
   <div class="ytp-caption-window-container"></div>
   <button class="ytp-subtitles-button" aria-pressed="false">CC</button>
 </div>
@@ -118,6 +139,9 @@ export async function mockYouTube(context: BrowserContext, opts: FakeYouTubeOpti
     route.fulfill({ contentType: 'text/html', body: playerHtml(opts) }),
   );
   // Las rutas registradas después tienen prioridad.
+  await context.route('https://www.youtube.com/fake-media.wav', (route) =>
+    route.fulfill({ contentType: 'audio/wav', body: silentWav(30) }),
+  );
   await context.route('https://www.youtube.com/api/timedtext**', (route) => {
     hits.timedtext++;
     const url = new URL(route.request().url());

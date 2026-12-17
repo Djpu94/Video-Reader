@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CueSchema } from '../contracts/media';
 import { SubtitlesStateSchema } from '../contracts/subtitles';
 import { VideoIdSchema } from './protocol';
 
@@ -24,6 +25,14 @@ export const ToIsolatedSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('main/ready') }),
   z.object({ type: z.literal('main/player-video'), videoId: VideoIdSchema.nullable() }),
   z.object({ type: z.literal('main/subtitles-state'), state: SubtitlesStateSchema }),
+  /** Frases del vídeo: lista completa (`append: false`) o un lote nuevo en modo live. */
+  z.object({
+    type: z.literal('main/cues'),
+    videoId: z.string(),
+    mode: z.enum(['complete', 'live']),
+    append: z.boolean(),
+    cues: z.array(CueSchema),
+  }),
 ]);
 export type ToIsolated = z.infer<typeof ToIsolatedSchema>;
 
@@ -32,6 +41,7 @@ export const ToMainSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('isolated/get-player-video') }),
   z.object({ type: z.literal('isolated/select-track'), trackId: z.string().min(1) }),
   z.object({ type: z.literal('isolated/reload-subtitles') }),
+  z.object({ type: z.literal('isolated/get-cues') }),
 ]);
 export type ToMain = z.infer<typeof ToMainSchema>;
 

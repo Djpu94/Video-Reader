@@ -50,7 +50,8 @@ export interface SpeechProvider {
   listVoices(): Promise<Voice[]>;
   /** Resuelve al terminar de hablar; rechaza con AbortError si `signal` se aborta. */
   speak(req: SpeechRequest, signal: AbortSignal): Promise<{ durationMs: number }>;
-  estimateDurationMs(text: string, rate: number): number;
+  /** `voiceId` (opcional, prompt 3): la estimación se calibra por voz. */
+  estimateDurationMs(text: string, rate: number, voiceId?: string): number;
   cancel(): void;
 }
 

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
-import type { SubtitlesState } from '@/lib/contracts';
+import type { PlaybackState, SubtitlesState } from '@/lib/contracts';
 import { createRouter, sendToTab } from '@/lib/messaging/bus';
-import { describeSubtitles } from '@/lib/ui/subtitles-summary';
+import { describePlayback, describeSubtitles } from '@/lib/ui/subtitles-summary';
 
 /** Pestaña objetivo: `?tabId=` (tests/depuración) o la pestaña activa. */
 async function resolveTabId(): Promise<number | null> {
@@ -19,6 +19,7 @@ async function resolveTabId(): Promise<number | null> {
 export function SubtitlesDebug() {
   const [tabId, setTabId] = useState<number | null | undefined>(undefined);
   const [state, setState] = useState<SubtitlesState | null>(null);
+  const [playback, setPlayback] = useState<PlaybackState | null>(null);
 
   useEffect(() => {
     void resolveTabId().then(setTabId);
@@ -30,11 +31,18 @@ export function SubtitlesDebug() {
     const refresh = () =>
       sendToTab(tabId, { type: 'content/get-subtitles-state' })
         .then((s) => alive && setState(s))
-        .catch(() => alive && setState(null)); // la pestaña no es YouTube
+        .catch(() => alive && setState(null)) // la pestaña no es YouTube
+        .then(() => sendToTab(tabId, { type: 'content/get-playback-state' }))
+        .then((p) => alive && p && setPlayback(p))
+        .catch(() => alive && setPlayback(null));
     void refresh();
     const stop = createRouter('ui', {
       'ui/subtitles-state': ({ tabId: from, state: next }) => {
         if (from === tabId) setState(next);
+        return null;
+      },
+      'ui/playback-state': ({ tabId: from, state: next }) => {
+        if (from === tabId) setPlayback(next);
         return null;
       },
       'ui/tab-video-changed': ({ tabId: from }) => {
@@ -54,6 +62,9 @@ export function SubtitlesDebug() {
       <h2>Depuración · subtítulos</h2>
       <p data-testid="subtitles-summary" data-status={state?.status ?? 'none'}>
         {describeSubtitles(state)}
+      </p>
+      <p data-testid="playback-summary" data-status={playback?.status ?? 'none'}>
+        {describePlayback(playback)}
       </p>
       {tracks.length > 1 && tabId != null && (
         <label class="debug-track">

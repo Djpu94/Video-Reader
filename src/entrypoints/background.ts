@@ -27,6 +27,13 @@ export default defineBackground({
         }
         return null;
       },
+      'background/playback-state': ({ state }, sender) => {
+        const tabId = sender.tab?.id;
+        if (tabId !== undefined) {
+          sendMessage({ type: 'ui/playback-state', tabId, state }).catch(() => {});
+        }
+        return null;
+      },
       'background/ping': () => ({ pong: true, from: 'background' }),
       'background/get-tab-state': async ({ tabId }) => {
         try {

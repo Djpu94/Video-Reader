@@ -1,4 +1,4 @@
-import type { SubtitleSourceId, SubtitlesState } from '../contracts';
+import type { PlaybackState, SubtitleSourceId, SubtitlesState } from '../contracts';
 import { UNKNOWN_LANG } from '../subtitles/language';
 
 const SOURCE_LABEL: Record<SubtitleSourceId, string> = {
@@ -36,5 +36,19 @@ export function describeSubtitles(state: SubtitlesState | null): string {
       if (state.source) parts.push(`fuente: ${SOURCE_LABEL[state.source]}`);
       return parts.join(' · ');
     }
+  }
+}
+
+/** Estado de lectura para el panel de depuración. */
+export function describePlayback(state: PlaybackState | null): string {
+  switch (state?.status) {
+    case 'reading':
+      return state.currentCueId ? `Leyendo (frase ${state.currentCueId})` : 'Leyendo';
+    case 'paused':
+      return 'En pausa';
+    case 'ad':
+      return 'Anuncio: voz en silencio';
+    default:
+      return 'Lectura detenida';
   }
 }

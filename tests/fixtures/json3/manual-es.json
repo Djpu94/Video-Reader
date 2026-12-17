@@ -1,0 +1,10 @@
+{
+  "wireMagic": "pb3",
+  "pens": [{}],
+  "wsWinStyles": [{}],
+  "wpWinPositions": [{}],
+  "events": [
+    { "tStartMs": 1800, "dDurationMs": 2400, "segs": [{ "utf8": "Hola,\n¿cómo estás?" }] },
+    { "tStartMs": 4300, "dDurationMs": 1700, "segs": [{ "utf8": "Bien, gracias." }] }
+  ]
+}

@@ -30,8 +30,9 @@ src/
     messaging/   protocol.ts (catálogo), bus.ts (router/envío), page-bridge.ts (MAIN ↔ isolated)
     settings/    esquema versionado, migración, store en chrome.storage.sync
     providers/   registro con prioridad
-    youtube/     extracción y seguimiento del videoId
-tests/unit  tests/e2e
+    subtitles/   parser json3, segmentador, orquestador y proveedores (captura, transcripción, DOM)
+    youtube/     extracción y seguimiento del videoId, acceso al reproductor (MAIN world)
+tests/unit  tests/e2e  tests/fixtures (json3, respuesta del reproductor, get_transcript)
 ```
 
 ## Bus de mensajes
@@ -54,3 +55,50 @@ tests/unit  tests/e2e
   `chrome.storage.local`.
 - Desviación respecto al borrador: `TranslationProvider.availability` es asíncrono
   (`Promise<'ready' | 'downloadable' | 'no'>`) porque la Translator API de Chrome lo es.
+
+## Subtítulos (prompt 2)
+
+Todo corre en el **MAIN world** (`youtube-main.content.ts`), que ve el reproductor, `ytcfg` y las
+peticiones de la página. El orquestador (`src/lib/subtitles/orchestrator.ts`) prueba en orden:
+
+| Prioridad | Proveedor    | Cómo                                                                                                                                                                                                                                 |
+| --------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 30        | `capture`    | Parchea `fetch`/XHR en `document_start` y copia la respuesta `timedtext` (`fmt=json3`) que pide el reproductor con su token. Si no la pidió, pulsa CC (ocultando los subtítulos), elige la pista, espera y lo deja todo como estaba. |
+| 20        | `transcript` | `POST /youtubei/v1/get_transcript` con `INNERTUBE_CONTEXT` de `ytcfg` y los `params` de la página (o unos mínimos).                                                                                                                  |
+| 10        | `dom`        | `MutationObserver` sobre `.ytp-caption-segment`; modo `live` (frases según se reproducen).                                                                                                                                           |
+
+- Pasa al siguiente si un paso lanza, agota el tiempo (10 s) o devuelve 0 frases.
+- **Nunca** se hace una petición propia a `timedtext`: sin token devuelve vacío.
+- Pistas automáticas → segmentador: corta en `. ! ? …`, pausas > 700 ms, 20 palabras u 8 s.
+- Idioma: el de la pista; si no hay (`und`), `LanguageDetector` de Chrome.
+- Caché por sesión en memoria (vídeo + pista). Navegar a otro vídeo o cambiar de pista reinicia.
+- Estado `subtitles:state` (`SubtitlesStateSchema` en `contracts/subtitles.ts`):
+  MAIN → `main/subtitles-state` → content → `background/subtitles-state` → SW → `ui/subtitles-state`.
+  La UI también puede pedirlo con `content/get-subtitles-state`.
+
+### Depuración en la consola de YouTube (contexto `top`)
+
+```js
+__leeyt.state(); // { status, track, source, cueCount, mode, tracks }
+__leeyt.dump(); // imprime las frases con tiempos y las devuelve
+__leeyt.tracks(); // pistas disponibles
+__leeyt.selectTrack('.es');
+__leeyt.captured(); // respuestas timedtext capturadas
+copy(__leeyt.rawJson3()); // json3 real de la última captura (para fixtures)
+```
+
+El popup muestra un panel de depuración **temporal** con el resumen
+(`142 frases · inglés · automáticos · fuente: captura`) y un selector de pista. Acepta
+`popup.html?tabId=<id>` para apuntar a una pestaña concreta (lo usan los E2E).
+
+### Prueba manual en YouTube real
+
+En Chrome normal (en Chromium headless YouTube devuelve `timedtext` vacío y `get_transcript` 400,
+así que ahí siempre acaba en el proveedor DOM):
+
+1. Un vídeo con subtítulos manuales → `ready`, `manuales`, fuente `captura`.
+2. Un vídeo solo con automáticos → `ready`, `automáticos`, fuente `captura`; `__leeyt.dump()` muestra frases.
+3. Un vídeo sin subtítulos → `no-subtitles`.
+
+Los fixtures de `tests/fixtures/json3` reproducen el formato json3 real; para sustituirlos por
+capturas reales, guarda la salida de `copy(__leeyt.rawJson3())`.

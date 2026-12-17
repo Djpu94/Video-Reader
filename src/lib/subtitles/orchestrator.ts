@@ -1,0 +1,252 @@
+import type { Cue, SubtitleProvider, SubtitleSourceId, SubtitlesState, Track } from '../contracts';
+import { isAbortError, withTimeout } from '../util/async';
+import { UNKNOWN_LANG } from './language';
+import { chooseTrack } from './tracks';
+
+type Logger = Pick<Console, 'info' | 'warn' | 'debug'>;
+
+export interface OrchestratorOptions {
+  /** Se prueban por prioridad descendente. */
+  providers: SubtitleProvider[];
+  onState?: (state: SubtitlesState) => void;
+  /** Tiempo máximo por paso (isAvailable, listTracks, load) de cada proveedor. */
+  timeoutMs?: number;
+  preferredLang?: string;
+  /** Espera previa a que la página esté lista (p. ej. el reproductor). Si falla, se sigue igual. */
+  waitUntilReady?: (videoId: string, signal: AbortSignal) => Promise<unknown>;
+  /** Detección de idioma para pistas sin metadatos (LanguageDetector). */
+  detectLanguage?: (text: string) => Promise<string | undefined>;
+  logger?: Logger;
+}
+
+interface CacheEntry {
+  cues: Cue[];
+  track: Track;
+  source: SubtitleSourceId;
+  tracks: Track[];
+}
+
+const PREFIX = '[Lee YouTube subtítulos]';
+/** Texto mínimo antes de intentar detectar el idioma de cues en vivo. */
+const LIVE_DETECT_MIN_CHARS = 60;
+
+/**
+ * Prueba los proveedores en orden y pasa al siguiente si fallan, agotan el tiempo o devuelven
+ * cero frases. Emite `subtitles:state` en cada cambio. Cachea por sesión en memoria
+ * (vídeo + pista); la caché persistente llega en el prompt 5.
+ */
+export class SubtitleOrchestrator {
+  #state: SubtitlesState = { status: 'loading' };
+  #cues: Cue[] = [];
+  #tracks: Track[] = [];
+  #videoId: string | null = null;
+  #run: AbortController | undefined;
+  #stopLive: (() => void) | undefined;
+  readonly #cache = new Map<string, CacheEntry>();
+  readonly #opts: Required<Pick<OrchestratorOptions, 'timeoutMs'>> & OrchestratorOptions;
+  readonly #log: Logger;
+
+  constructor(opts: OrchestratorOptions) {
+    this.#opts = { timeoutMs: 10_000, ...opts };
+    this.#log = opts.logger ?? console;
+  }
+
+  get state(): SubtitlesState {
+    return this.#state;
+  }
+  get cues(): readonly Cue[] {
+    return this.#cues;
+  }
+  get videoId(): string | null {
+    return this.#videoId;
+  }
+  /** Pistas disponibles según el proveedor usado. */
+  listTracks(): Track[] {
+    return [...this.#tracks];
+  }
+
+  /** Reinicia el estado y carga los subtítulos de `videoId` (null = no hay vídeo). */
+  async load(videoId: string | null, trackId?: string): Promise<SubtitlesState> {
+    this.#reset();
+    this.#videoId = videoId;
+    const run = new AbortController();
+    this.#run = run;
+
+    if (!videoId) return this.#emit({ status: 'no-subtitles' });
+    this.#emit({ status: 'loading', videoId });
+
+    try {
+      await this.#opts.waitUntilReady?.(videoId, run.signal);
+    } catch (error) {
+      if (run.signal.aborted) return this.#state;
+      this.#log.debug(PREFIX, 'la página no estuvo lista a tiempo', error);
+    }
+
+    let sawTracks = false;
+    const providers = [...this.#opts.providers].sort((a, b) => b.priority - a.priority);
+    for (const provider of providers) {
+      if (run.signal.aborted) return this.#state;
+      const attempt = new AbortController();
+      const abort = () => attempt.abort();
+      run.signal.addEventListener('abort', abort, { once: true });
+      const step = <T>(p: Promise<T>) => withTimeout(p, this.#opts.timeoutMs, run.signal);
+      try {
+        if (!(await step(provider.isAvailable({ videoId, ...this.#pref() })))) {
+          this.#log.debug(PREFIX, `${provider.id}: no disponible`);
+          continue;
+        }
+        const tracks = await step(provider.listTracks(videoId));
+        if (!tracks.length) {
+          this.#log.debug(PREFIX, `${provider.id}: sin pistas`);
+          continue;
+        }
+        sawTracks = true;
+        const track =
+          (trackId ? tracks.find((t) => t.id === trackId) : undefined) ??
+          chooseTrack(tracks, this.#opts.preferredLang);
+        if (!track) continue;
+
+        const cached = this.#cache.get(cacheKey(videoId, track.id));
+        if (cached) return this.#ready(cached, 'complete');
+
+        const source = await step(provider.load(videoId, track, attempt.signal));
+        if (run.signal.aborted) return this.#state;
+        const id = provider.id as SubtitleSourceId;
+
+        if (source.mode === 'live') {
+          this.#tracks = tracks;
+          this.#startLive(source.subscribe.bind(source), videoId, track, id, run.signal);
+          return this.#state;
+        }
+        if (!source.cues.length) {
+          this.#log.warn(PREFIX, `${provider.id}: respuesta vacía, se prueba el siguiente`);
+          continue;
+        }
+        const resolved = await this.#resolveLang(source.cues, track);
+        if (run.signal.aborted) return this.#state;
+        const entry: CacheEntry = { ...resolved, source: id, tracks };
+        this.#cache.set(cacheKey(videoId, track.id), entry);
+        return this.#ready(entry, 'complete');
+      } catch (error) {
+        if (run.signal.aborted) return this.#state;
+        if (!isAbortError(error)) {
+          this.#log.warn(PREFIX, `${provider.id} falló, se prueba el siguiente:`, error);
+        }
+      } finally {
+        attempt.abort(); // el proveedor deja de esperar y restaura lo que tocó
+        run.signal.removeEventListener('abort', abort);
+      }
+    }
+    if (run.signal.aborted) return this.#state;
+    return this.#emit({ status: sawTracks ? 'capture-failed' : 'no-subtitles', videoId });
+  }
+
+  /** Cambia de pista: reinicia y vuelve a cargar el vídeo actual. */
+  selectTrack(trackId: string): Promise<SubtitlesState> {
+    return this.load(this.#videoId, trackId);
+  }
+
+  /** Vuelve a cargar (sin caché para la pista actual). */
+  reload(): Promise<SubtitlesState> {
+    const { videoId, track } = this.#state;
+    if (videoId && track) this.#cache.delete(cacheKey(videoId, track.id));
+    return this.load(this.#videoId, track?.id);
+  }
+
+  dispose(): void {
+    this.#reset();
+  }
+
+  #pref() {
+    return this.#opts.preferredLang ? { preferredLang: this.#opts.preferredLang } : {};
+  }
+
+  #reset() {
+    this.#run?.abort();
+    this.#run = undefined;
+    this.#stopLive?.();
+    this.#stopLive = undefined;
+    this.#cues = [];
+    this.#tracks = [];
+  }
+
+  #emit(state: SubtitlesState): SubtitlesState {
+    this.#state = state;
+    try {
+      this.#opts.onState?.(state);
+    } catch (error) {
+      this.#log.warn(PREFIX, 'onState falló', error);
+    }
+    return state;
+  }
+
+  #ready(entry: CacheEntry, mode: 'complete' | 'live'): SubtitlesState {
+    this.#cues = entry.cues;
+    this.#tracks = entry.tracks;
+    const videoId = this.#videoId ?? undefined;
+    this.#log.info(
+      `Lee YouTube: ${entry.cues.length} frases · ${entry.track.lang} · ${entry.track.kind} · fuente: ${entry.source}`,
+    );
+    return this.#emit({
+      status: 'ready',
+      ...(videoId ? { videoId } : {}),
+      track: entry.track,
+      source: entry.source,
+      cueCount: entry.cues.length,
+      mode,
+      tracks: entry.tracks,
+    });
+  }
+
+  /** Idioma: primero el de la pista; si no hay, LanguageDetector sobre el texto. */
+  async #resolveLang(cues: Cue[], track: Track): Promise<{ cues: Cue[]; track: Track }> {
+    if (track.lang && track.lang !== UNKNOWN_LANG) return { cues, track };
+    const text = cues.map((c) => c.text).join(' ');
+    const lang = await this.#opts.detectLanguage?.(text);
+    if (!lang) return { cues, track };
+    return { cues: cues.map((c) => ({ ...c, lang })), track: { ...track, lang } };
+  }
+
+  #startLive(
+    subscribe: (cb: (cues: Cue[]) => void) => () => void,
+    videoId: string,
+    initialTrack: Track,
+    source: SubtitleSourceId,
+    signal: AbortSignal,
+  ) {
+    let track = initialTrack;
+    let detecting = false;
+    const entry = (): CacheEntry => ({ cues: this.#cues, track, source, tracks: this.#tracks });
+
+    const needsLang = () => !track.lang || track.lang === UNKNOWN_LANG;
+    const maybeDetect = () => {
+      if (!needsLang() || detecting || !this.#opts.detectLanguage) return;
+      const text = this.#cues.map((c) => c.text).join(' ');
+      if (text.length < LIVE_DETECT_MIN_CHARS) return;
+      detecting = true;
+      void this.#opts.detectLanguage(text).then((lang) => {
+        if (signal.aborted) return;
+        if (lang) {
+          track = { ...track, lang };
+          this.#cues = this.#cues.map((c) => ({ ...c, lang }));
+          this.#ready(entry(), 'live');
+        } else detecting = false; // reintenta con más texto
+      });
+    };
+
+    this.#cues = [];
+    this.#ready(entry(), 'live');
+    const unsubscribe = subscribe((batch) => {
+      if (signal.aborted || this.#videoId !== videoId) return;
+      const lang = needsLang() ? undefined : track.lang;
+      this.#cues = [...this.#cues, ...(lang ? batch.map((c) => ({ ...c, lang })) : batch)];
+      this.#emit({ ...this.#state, cueCount: this.#cues.length });
+      maybeDetect();
+    });
+    this.#stopLive = unsubscribe;
+  }
+}
+
+function cacheKey(videoId: string, trackId: string) {
+  return `${videoId}|${trackId}`;
+}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SubtitlesStateSchema } from '../contracts/subtitles';
 
 /*
  * Catálogo de mensajes runtime (content ↔ SW ↔ popup/opciones ↔ offscreen).
@@ -31,6 +32,8 @@ export const MESSAGES = {
     z.object({ tabId: z.number().int().nullable() }),
   ),
   'background/video-changed': def({ videoId: VideoIdSchema.nullable(), url: z.string() }, z.null()),
+  /** Evento subtitles:state del content script; el SW lo difunde como ui/subtitles-state. */
+  'background/subtitles-state': def({ state: SubtitlesStateSchema }, z.null()),
   // popup / opciones → SW
   'background/ping': def({}, Pong('background')),
   'background/get-tab-state': def(
@@ -39,6 +42,9 @@ export const MESSAGES = {
   ),
   // SW → content (chrome.tabs.sendMessage)
   'content/get-state': def({}, z.object({ videoId: VideoIdSchema.nullable(), url: z.string() })),
+  // popup → content (chrome.tabs.sendMessage)
+  'content/get-subtitles-state': def({}, SubtitlesStateSchema),
+  'content/select-track': def({ trackId: z.string().min(1) }, z.null()),
   // SW → offscreen
   'offscreen/ping': def({}, Pong('offscreen')),
   // SW → popup / opciones (difusión; puede no haber nadie escuchando)
@@ -46,6 +52,7 @@ export const MESSAGES = {
     { tabId: z.number().int(), videoId: VideoIdSchema.nullable() },
     z.null(),
   ),
+  'ui/subtitles-state': def({ tabId: z.number().int(), state: SubtitlesStateSchema }, z.null()),
 } as const;
 
 type Catalog = typeof MESSAGES;

@@ -27,7 +27,11 @@ export interface SubtitleProvider {
   readonly priority: number;
   isAvailable(ctx: ProviderContext): Promise<boolean>;
   listTracks(videoId: string): Promise<Track[]>;
-  load(videoId: string, track: Track): Promise<CueSource>;
+  /**
+   * `signal` (opcional, añadido en el prompt 2) se aborta al agotar el tiempo o al cambiar de
+   * vídeo/pista: el proveedor debe dejar de esperar y deshacer lo que haya tocado.
+   */
+  load(videoId: string, track: Track, signal?: AbortSignal): Promise<CueSource>;
 }
 
 export interface SpeechRequest {

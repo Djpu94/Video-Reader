@@ -1,0 +1,93 @@
+{
+  "responseContext": { "visitorData": "x" },
+  "actions": [
+    {
+      "clickTrackingParams": "x",
+      "updateEngagementPanelAction": {
+        "targetId": "engagement-panel-searchable-transcript",
+        "content": {
+          "transcriptRenderer": {
+            "trackingParams": "x",
+            "content": {
+              "transcriptSearchPanelRenderer": {
+                "header": { "transcriptSearchBoxRenderer": {} },
+                "body": {
+                  "transcriptSegmentListRenderer": {
+                    "initialSegments": [
+                      {
+                        "transcriptSectionHeaderRenderer": {
+                          "startMs": "0",
+                          "endMs": "6000",
+                          "sectionHeader": {
+                            "sectionHeaderViewModel": { "headline": { "content": "Intro" } }
+                          }
+                        }
+                      },
+                      {
+                        "transcriptSegmentRenderer": {
+                          "startMs": "1800",
+                          "endMs": "4200",
+                          "snippet": { "runs": [{ "text": "Hello there,\nhow are you?" }] },
+                          "startTimeText": { "simpleText": "0:01" },
+                          "trackingParams": "x",
+                          "targetId": "dQw4w9WgXcQ.CgNhc3ISAmVuGgA%3D.1800.4200"
+                        }
+                      },
+                      {
+                        "transcriptSegmentRenderer": {
+                          "startMs": "4300",
+                          "endMs": "6000",
+                          "snippet": { "runs": [{ "text": "I'm fine" }, { "text": ", thanks." }] },
+                          "startTimeText": { "simpleText": "0:04" },
+                          "trackingParams": "x"
+                        }
+                      },
+                      {
+                        "transcriptSegmentRenderer": {
+                          "startMs": "6200",
+                          "endMs": "9300",
+                          "snippet": { "simpleText": "We're no strangers to love" },
+                          "startTimeText": { "simpleText": "0:06" },
+                          "trackingParams": "x"
+                        }
+                      }
+                    ],
+                    "noResultLabel": { "runs": [{ "text": "No results found" }] }
+                  }
+                },
+                "footer": {
+                  "transcriptFooterRenderer": {
+                    "languageMenu": {
+                      "sortFilterSubMenuRenderer": {
+                        "subMenuItems": [
+                          {
+                            "title": "English",
+                            "selected": true,
+                            "continuation": {
+                              "reloadContinuationData": { "continuation": "PARAMS_EN" }
+                            },
+                            "trackingParams": "x"
+                          },
+                          {
+                            "title": "English (auto-generated)",
+                            "selected": false,
+                            "continuation": {
+                              "reloadContinuationData": { "continuation": "PARAMS_AUTO" }
+                            },
+                            "trackingParams": "x"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                "trackingParams": "x",
+                "targetId": "engagement-panel-searchable-transcript-search-panel"
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

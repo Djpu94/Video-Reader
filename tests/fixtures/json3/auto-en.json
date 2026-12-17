@@ -1,0 +1,80 @@
+{
+  "wireMagic": "pb3",
+  "pens": [{}],
+  "wsWinStyles": [{}, { "mhModeHint": 2, "juJustifCode": 0, "sdScrollDir": 3 }],
+  "wpWinPositions": [
+    {},
+    { "apPoint": 6, "ahHorPos": 20, "avVerPos": 100, "rcRows": 2, "ccCols": 40 }
+  ],
+  "events": [
+    { "tStartMs": 0, "dDurationMs": 9600, "id": 1, "wpWinPosId": 1, "wsWinStyleId": 1 },
+    {
+      "tStartMs": 160,
+      "dDurationMs": 4000,
+      "wWinId": 1,
+      "segs": [
+        { "utf8": "so", "acAsrConf": 0 },
+        { "utf8": " today", "tOffsetMs": 240, "acAsrConf": 0 },
+        { "utf8": " we're", "tOffsetMs": 480, "acAsrConf": 0 },
+        { "utf8": " going", "tOffsetMs": 720, "acAsrConf": 0 },
+        { "utf8": " to", "tOffsetMs": 880, "acAsrConf": 0 },
+        { "utf8": " talk", "tOffsetMs": 1040, "acAsrConf": 0 },
+        { "utf8": " about", "tOffsetMs": 1280, "acAsrConf": 0 },
+        { "utf8": " captions.", "tOffsetMs": 1520, "acAsrConf": 0 }
+      ]
+    },
+    {
+      "tStartMs": 1990,
+      "dDurationMs": 2170,
+      "wWinId": 1,
+      "aAppend": 1,
+      "segs": [{ "utf8": "\n" }]
+    },
+    {
+      "tStartMs": 2000,
+      "dDurationMs": 900,
+      "wWinId": 1,
+      "segs": [
+        { "utf8": "they", "acAsrConf": 0 },
+        { "utf8": " are", "tOffsetMs": 200, "acAsrConf": 0 },
+        { "utf8": " useful", "tOffsetMs": 400, "acAsrConf": 0 }
+      ]
+    },
+    {
+      "tStartMs": 4000,
+      "dDurationMs": 4600,
+      "wWinId": 1,
+      "segs": [
+        { "utf8": "and", "acAsrConf": 0 },
+        { "utf8": " this", "tOffsetMs": 200 },
+        { "utf8": " is", "tOffsetMs": 400 },
+        { "utf8": " a", "tOffsetMs": 600 },
+        { "utf8": " very", "tOffsetMs": 800 },
+        { "utf8": " long", "tOffsetMs": 1000 },
+        { "utf8": " sentence", "tOffsetMs": 1200 },
+        { "utf8": " without", "tOffsetMs": 1400 },
+        { "utf8": " any", "tOffsetMs": 1600 },
+        { "utf8": " punctuation", "tOffsetMs": 1800 },
+        { "utf8": " at", "tOffsetMs": 2000 },
+        { "utf8": " all", "tOffsetMs": 2200 },
+        { "utf8": " because", "tOffsetMs": 2400 },
+        { "utf8": " automatic", "tOffsetMs": 2600 },
+        { "utf8": " captions", "tOffsetMs": 2800 },
+        { "utf8": " often", "tOffsetMs": 3000 },
+        { "utf8": " do", "tOffsetMs": 3200 },
+        { "utf8": " not", "tOffsetMs": 3400 },
+        { "utf8": " have", "tOffsetMs": 3600 },
+        { "utf8": " it", "tOffsetMs": 3800 },
+        { "utf8": " you", "tOffsetMs": 4000 },
+        { "utf8": " know", "tOffsetMs": 4200 }
+      ]
+    },
+    { "tStartMs": 8600, "dDurationMs": 0, "wWinId": 1, "aAppend": 1, "segs": [{ "utf8": "\n" }] },
+    {
+      "tStartMs": 8800,
+      "dDurationMs": 600,
+      "wWinId": 1,
+      "segs": [{ "utf8": "right?", "acAsrConf": 0 }]
+    }
+  ]
+}

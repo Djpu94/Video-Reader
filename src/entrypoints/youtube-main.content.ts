@@ -42,6 +42,7 @@ export default defineContentScript({
         }),
       detectLanguage: (text) => detectLanguage(text),
       onState: (state) => bridge?.send({ type: 'main/subtitles-state', state }),
+      onCues: (event) => bridge?.send({ type: 'main/cues', ...event }),
     });
 
     bridge = createMainBridge(
@@ -57,11 +58,18 @@ export default defineContentScript({
           case 'isolated/reload-subtitles':
             void orchestrator.reload();
             break;
+          case 'isolated/get-cues': {
+            const cues = orchestrator.currentCues();
+            if (cues) b.send({ type: 'main/cues', ...cues });
+            break;
+          }
         }
       },
       (b) => {
         b.send({ type: 'main/ready' });
         b.send({ type: 'main/subtitles-state', state: orchestrator.state });
+        const cues = orchestrator.currentCues();
+        if (cues) b.send({ type: 'main/cues', ...cues });
       },
     );
 

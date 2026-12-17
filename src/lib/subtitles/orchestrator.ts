@@ -9,6 +9,8 @@ export interface OrchestratorOptions {
   /** Se prueban por prioridad descendente. */
   providers: SubtitleProvider[];
   onState?: (state: SubtitlesState) => void;
+  /** Frases listas: lista completa (`append: false`) o lote nuevo en modo live. */
+  onCues?: (event: CuesEvent) => void;
   /** Tiempo máximo por paso (isAvailable, listTracks, load) de cada proveedor. */
   timeoutMs?: number;
   preferredLang?: string;
@@ -17,6 +19,13 @@ export interface OrchestratorOptions {
   /** Detección de idioma para pistas sin metadatos (LanguageDetector). */
   detectLanguage?: (text: string) => Promise<string | undefined>;
   logger?: Logger;
+}
+
+export interface CuesEvent {
+  videoId: string;
+  mode: 'complete' | 'live';
+  append: boolean;
+  cues: Cue[];
 }
 
 interface CacheEntry {
@@ -180,10 +189,26 @@ export class SubtitleOrchestrator {
     return state;
   }
 
+  /** Últimas frases como evento de lista completa (para quien se conecta tarde). */
+  currentCues(): CuesEvent | undefined {
+    const { status, videoId, mode } = this.#state;
+    if (status !== 'ready' || !videoId || !mode) return undefined;
+    return { videoId, mode, append: false, cues: [...this.#cues] };
+  }
+
+  #emitCues(event: CuesEvent) {
+    try {
+      this.#opts.onCues?.(event);
+    } catch (error) {
+      this.#log.warn(PREFIX, 'onCues falló', error);
+    }
+  }
+
   #ready(entry: CacheEntry, mode: 'complete' | 'live'): SubtitlesState {
     this.#cues = entry.cues;
     this.#tracks = entry.tracks;
     const videoId = this.#videoId ?? undefined;
+    if (videoId) this.#emitCues({ videoId, mode, append: false, cues: [...entry.cues] });
     this.#log.info(
       `Lee YouTube: ${entry.cues.length} frases · ${entry.track.lang} · ${entry.track.kind} · fuente: ${entry.source}`,
     );
@@ -239,7 +264,9 @@ export class SubtitleOrchestrator {
     const unsubscribe = subscribe((batch) => {
       if (signal.aborted || this.#videoId !== videoId) return;
       const lang = needsLang() ? undefined : track.lang;
-      this.#cues = [...this.#cues, ...(lang ? batch.map((c) => ({ ...c, lang })) : batch)];
+      const added = lang ? batch.map((c) => ({ ...c, lang })) : batch;
+      this.#cues = [...this.#cues, ...added];
+      this.#emitCues({ videoId, mode: 'live', append: true, cues: added });
       this.#emit({ ...this.#state, cueCount: this.#cues.length });
       maybeDetect();
     });

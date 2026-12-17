@@ -17,7 +17,12 @@ async function launch(userDataDir: string): Promise<BrowserContext> {
   return chromium.launchPersistentContext(userDataDir, {
     channel: 'chromium', // el headless nuevo admite extensiones
     headless: !process.env.HEADED,
-    args: [`--disable-extensions-except=${EXTENSION_PATH}`, `--load-extension=${EXTENSION_PATH}`],
+    args: [
+      `--disable-extensions-except=${EXTENSION_PATH}`,
+      `--load-extension=${EXTENSION_PATH}`,
+      // El <video> de la página simulada se reproduce sin gesto del usuario.
+      '--autoplay-policy=no-user-gesture-required',
+    ],
   });
 }
 

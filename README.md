@@ -31,6 +31,8 @@ src/
     settings/    esquema versionado, migración, store en chrome.storage.sync
     providers/   registro con prioridad
     subtitles/   parser json3, segmentador, orquestador y proveedores (captura, transcripción, DOM)
+    speech/      voz del sistema (speechSynthesis), estimador de duración, voz simulada
+    playback/    planificador (Scheduler), volumen (ducking/doblaje), controlador del content script
     youtube/     extracción y seguimiento del videoId, acceso al reproductor (MAIN world)
 tests/unit  tests/e2e  tests/fixtures (json3, respuesta del reproductor, get_transcript)
 ```
@@ -102,3 +104,40 @@ así que ahí siempre acaba en el proveedor DOM):
 
 Los fixtures de `tests/fixtures/json3` reproducen el formato json3 real; para sustituirlos por
 capturas reales, guarda la salida de `copy(__leeyt.rawJson3())`.
+
+## Lectura sincronizada (prompt 3)
+
+Corre en el content script (isolated world). Las frases llegan del MAIN world por el puente
+(`main/cues`: lista completa o lotes en modo live) y el `PlaybackController` crea un `Scheduler`
+cuando el interruptor está encendido y hay `<video>`; al apagarlo lo destruye.
+
+- **Voz:** `SystemSpeechProvider` (`speechSynthesis`), solo voces con `localService === true` y sin
+  las "Google ...". Voz: la favorita del idioma, la elegida, o una del idioma de la pista.
+- **Estimador:** caracteres por segundo (15 al inicio) calibrados por voz con la duración real de
+  cada frase leída.
+- **Planificador:** `requestAnimationFrame` + `timeupdate`. Habla en `inicio + offsetMs − leadMs`;
+  prepara la siguiente frase 2 s antes. La ventana de una frase llega hasta el inicio de la siguiente.
+- **Eventos:** pausa → calla (al reanudar repite la frase si sigue en su ventana); `seeking` →
+  cancela y se reubica (una frase empezada hace más de 300 ms no se lee); `ratechange` → velocidad
+  efectiva = velocidad del usuario × velocidad del vídeo; anuncio (`#movie_player.ad-showing`) →
+  calla y se reubica al terminar; cambio de vídeo → frases nuevas.
+- **Si no cabe:** `speedup` (hasta 1,5× la velocidad del usuario), `pause` (pausa el vídeo hasta que
+  acaba la voz) o `skip`.
+- **Volumen:** ducking al 30 % mientras habla (vuelve 250 ms después); doblaje = vídeo en silencio.
+  Al apagar, el volumen y el mute vuelven exactamente a los originales (si el usuario los cambia
+  entretanto, cuenta el último valor que puso).
+- **Texto:** hook `transformText(cue)` (identidad; los filtros llegan en el prompt 8).
+- **Evento `playback:state`** `{ status: 'reading'|'paused'|'ad'|'idle', currentCueId }`:
+  content → `background/playback-state` → SW → `ui/playback-state`; también
+  `content/get-playback-state`. El panel de depuración del popup lo muestra.
+
+Trazas en la consola de YouTube (nivel _Verbose_): `[Lee YouTube voz] start|end|cancel|skip <id>`.
+
+Voz simulada para pruebas (sin audio, tarda lo que estima), desde una página de la extensión:
+`chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } })`.
+
+### Prueba manual de desfase
+
+Con un vídeo de subtítulos manuales: activa _Verbose_ en la consola, reproduce y compara el instante
+de cada `start` con el inicio de la frase (`__leeyt.dump()`). El objetivo es < 300 ms; ajusta
+`leadMs` (150 por defecto) según la latencia de tu voz.

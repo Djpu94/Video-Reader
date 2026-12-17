@@ -1,0 +1,420 @@
+import type { Cue, CueSource, PlaybackState, SpeechProvider } from '../contracts';
+import type { FitPolicy } from '../settings/schema';
+import { lookupByLang } from '../speech/voices';
+import { isAbortError } from '../util/async';
+import type { AdSignal, MediaLike } from './media';
+import { identityTransform, type TransformText } from './text';
+import { VolumeController } from './volume';
+
+export interface SchedulerSettings {
+  /** Multiplicador de velocidad de la voz elegido por el usuario. */
+  speed: number;
+  pitch: number;
+  volume: number;
+  fitPolicy: FitPolicy;
+  /** Desplazamiento de los subtítulos (positivo = más tarde). */
+  offsetMs: number;
+  /** Cuánto antes del cue se empieza a hablar (compensa la latencia de la voz). */
+  leadMs: number;
+  ducking: boolean;
+  dubbing: boolean;
+  voiceByLang: Record<string, string>;
+  favoriteVoiceByLang: Record<string, string>;
+}
+
+/** Un SpeechProvider que además sabe qué voz usaría (para estimar con su calibración). */
+export type SchedulerSpeech = SpeechProvider & {
+  resolveVoiceId?(lang: string, preferredId?: string): string | undefined;
+};
+
+export interface SchedulerOptions {
+  speech: SchedulerSpeech;
+  media: MediaLike;
+  ads?: AdSignal;
+  settings: SchedulerSettings;
+  transformText?: TransformText;
+  onState?: (state: PlaybackState) => void;
+  /** Callback al empezar/terminar cada locución (depuración y tests). */
+  onSpeech?: (event: {
+    type: 'start' | 'end' | 'cancel' | 'skip';
+    cue: Cue;
+    rate?: number;
+  }) => void;
+  requestFrame?: (cb: () => void) => number;
+  cancelFrame?: (id: number) => void;
+  videoId?: string;
+  logger?: Pick<Console, 'warn' | 'debug'>;
+}
+
+/** Tope de la política `speedup`: 1,5× la velocidad del usuario. */
+export const MAX_SPEEDUP = 1.5;
+/** Tras un seek, una frase cuyo inicio quedó hasta aquí por detrás aún se lee. */
+export const SEEK_TOLERANCE_MS = 300;
+/** Pausa entre frases sin subir el volumen (evita bombeo entre frases seguidas). */
+export const UNDUCK_DELAY_MS = 250;
+const PREPARE_AHEAD_MS = 2_000;
+const MIN_LIVE_WINDOW_MS = 1_500;
+
+interface Prepared {
+  index: number;
+  text: string;
+  voiceId: string | undefined;
+}
+
+interface Speaking {
+  index: number;
+  cue: Cue;
+  controller: AbortController;
+  slotEndMs: number;
+}
+
+/**
+ * Motor de sincronización: lee cada frase cuando el vídeo llega a ella. Combina
+ * requestAnimationFrame (precisión) con `timeupdate` (sigue funcionando con la pestaña oculta).
+ * Acepta cualquier SpeechProvider y cualquier CueSource.
+ */
+export class Scheduler {
+  readonly #opts: SchedulerOptions;
+  readonly #media: MediaLike;
+  readonly #volume: VolumeController;
+  #settings: SchedulerSettings;
+  #cues: Cue[] = [];
+  #live = false;
+  #hasSource = false;
+  #next = 0;
+  #speaking: Speaking | undefined;
+  #prepared: Prepared | undefined;
+  #pausedByUs = false;
+  #unduckTimer: ReturnType<typeof setTimeout> | undefined;
+  #frame: number | undefined;
+  #disposed = false;
+  #state: PlaybackState = { status: 'idle', currentCueId: null };
+  #stopLive: (() => void) | undefined;
+  #stopAds: (() => void) | undefined;
+  readonly #warnedLangs = new Set<string>();
+  readonly #listeners: [string, () => void][];
+
+  constructor(opts: SchedulerOptions) {
+    this.#opts = opts;
+    this.#media = opts.media;
+    this.#settings = opts.settings;
+    this.#volume = new VolumeController(opts.media, {
+      ducking: opts.settings.ducking,
+      dubbing: opts.settings.dubbing,
+    });
+    this.#listeners = [
+      ['play', () => this.#tick()],
+      ['playing', () => this.#tick()],
+      ['pause', () => this.#onPause()],
+      ['seeking', () => this.#onSeeking()],
+      ['seeked', () => this.#onSeeked()],
+      ['ratechange', () => this.#tick()],
+      ['timeupdate', () => this.#tick()],
+      ['ended', () => this.#cancel('cancel')],
+    ];
+    for (const [type, fn] of this.#listeners) this.#media.addEventListener(type, fn);
+    this.#stopAds = opts.ads?.subscribe((showing) => this.#onAd(showing));
+    this.#loop();
+    this.#updateState();
+  }
+
+  get state(): PlaybackState {
+    return this.#state;
+  }
+
+  /** Frases cargadas (en modo live, con los tiempos reajustados a su llegada). */
+  get cues(): readonly Cue[] {
+    return this.#cues;
+  }
+
+  /** Cambia la fuente de frases (otro vídeo, otra pista). null = sin frases. */
+  setSource(source: CueSource | null, videoId?: string): void {
+    this.#cancel('cancel');
+    this.#stopLive?.();
+    this.#stopLive = undefined;
+    this.#cues = [];
+    this.#prepared = undefined;
+    this.#live = source?.mode === 'live';
+    this.#hasSource = source !== null;
+    if (videoId !== undefined) this.#opts.videoId = videoId;
+    if (source?.mode === 'complete') {
+      this.#cues = [...source.cues].sort((a, b) => a.startMs - b.startMs);
+    } else if (source?.mode === 'live') {
+      this.#stopLive = source.subscribe((batch) => this.#onLiveCues(batch));
+    }
+    this.#reposition();
+    this.#updateState();
+    this.#tick();
+  }
+
+  updateSettings(settings: SchedulerSettings): void {
+    this.#settings = settings;
+    this.#prepared = undefined;
+    this.#volume.setOptions({ ducking: settings.ducking, dubbing: settings.dubbing });
+    this.#tick();
+  }
+
+  /** Para todo y devuelve el volumen original del vídeo. */
+  dispose(): void {
+    if (this.#disposed) return;
+    this.#cancel('cancel');
+    this.#disposed = true;
+    if (this.#pausedByUs) {
+      this.#pausedByUs = false;
+      void this.#media.play();
+    }
+    for (const [type, fn] of this.#listeners) this.#media.removeEventListener(type, fn);
+    this.#stopAds?.();
+    this.#stopLive?.();
+    if (this.#frame !== undefined) this.#opts.cancelFrame?.(this.#frame);
+    clearTimeout(this.#unduckTimer);
+    this.#volume.restore();
+    this.#emit({ status: 'idle', currentCueId: null });
+  }
+
+  /* --------------------------------- tiempos --------------------------------- */
+
+  #now(): number {
+    return this.#media.currentTime * 1000;
+  }
+
+  #trigger(cue: Cue): number {
+    return cue.startMs + this.#settings.offsetMs - this.#settings.leadMs;
+  }
+
+  /** Fin de la ventana de una frase: hasta que empieza la siguiente (o su propio final). */
+  #slotEnd(index: number): number {
+    const cue = this.#cues[index];
+    if (!cue) return Number.POSITIVE_INFINITY;
+    const next = this.#cues[index + 1];
+    const end = next ? Math.max(cue.endMs, next.startMs) : cue.endMs;
+    return end + this.#settings.offsetMs;
+  }
+
+  #reposition() {
+    this.#prepared = undefined;
+    if (this.#live) {
+      this.#next = this.#cues.length; // en vivo no se recupera lo ya pasado
+      return;
+    }
+    const t = this.#now();
+    const i = this.#cues.findIndex((c) => this.#trigger(c) >= t - SEEK_TOLERANCE_MS);
+    this.#next = i === -1 ? this.#cues.length : i;
+  }
+
+  /* --------------------------------- bucle ---------------------------------- */
+
+  #loop = () => {
+    if (this.#disposed || !this.#opts.requestFrame) return;
+    this.#tick();
+    this.#frame = this.#opts.requestFrame(this.#loop);
+  };
+
+  #blocked(): boolean {
+    return (
+      this.#disposed ||
+      (this.#opts.ads?.isShowing() ?? false) ||
+      this.#media.seeking ||
+      this.#media.ended ||
+      (this.#media.paused && !this.#pausedByUs)
+    );
+  }
+
+  #tick = () => {
+    this.#updateState();
+    if (this.#blocked()) return;
+    const t = this.#now();
+
+    if (this.#speaking) {
+      // Política "pause": si la frase se pasa de su ventana, el vídeo espera a la voz.
+      if (
+        this.#settings.fitPolicy === 'pause' &&
+        !this.#pausedByUs &&
+        !this.#media.paused &&
+        t >= this.#speaking.slotEndMs
+      ) {
+        this.#pausedByUs = true;
+        this.#media.pause();
+      }
+      return;
+    }
+
+    while (this.#next < this.#cues.length && t >= this.#slotEnd(this.#next)) this.#next++;
+    const cue = this.#cues[this.#next];
+    if (!cue) return;
+    const trigger = this.#trigger(cue);
+    if (t >= trigger) {
+      const index = this.#next++;
+      void this.#speak(index, t);
+    } else if (trigger - t <= PREPARE_AHEAD_MS) {
+      this.#prepare(this.#next); // la siguiente frase queda lista de antemano
+    }
+  };
+
+  #prepare(index: number): Prepared {
+    if (this.#prepared?.index === index) return this.#prepared;
+    const cue = this.#cues[index] as Cue;
+    const text = (this.#opts.transformText ?? identityTransform)(cue).trim();
+    const preferred =
+      lookupByLang(this.#settings.favoriteVoiceByLang, cue.lang) ??
+      lookupByLang(this.#settings.voiceByLang, cue.lang);
+    const voiceId = this.#opts.speech.resolveVoiceId?.(cue.lang, preferred) ?? preferred;
+    this.#prepared = { index, text, voiceId };
+    return this.#prepared;
+  }
+
+  async #speak(index: number, t: number): Promise<void> {
+    const cue = this.#cues[index] as Cue;
+    const { text, voiceId } = this.#prepare(index);
+    this.#prepared = undefined;
+    if (!text) return this.#tick();
+
+    const s = this.#settings;
+    const videoRate = this.#media.playbackRate || 1;
+    const baseRate = s.speed * videoRate;
+    const slotEndMs = this.#slotEnd(index);
+    const availableMs = (slotEndMs - t) / videoRate;
+    const estimateMs = this.#opts.speech.estimateDurationMs(text, baseRate, voiceId);
+    let rate = baseRate;
+    if (estimateMs > availableMs) {
+      if (s.fitPolicy === 'skip') {
+        this.#opts.onSpeech?.({ type: 'skip', cue });
+        return this.#tick();
+      }
+      if (s.fitPolicy === 'speedup') {
+        rate = Math.min(baseRate * MAX_SPEEDUP, (baseRate * estimateMs) / Math.max(availableMs, 1));
+      }
+    }
+
+    const controller = new AbortController();
+    this.#speaking = { index, cue, controller, slotEndMs };
+    clearTimeout(this.#unduckTimer);
+    this.#volume.setSpeaking(true);
+    this.#opts.onSpeech?.({ type: 'start', cue, rate });
+    this.#updateState();
+    try {
+      await this.#opts.speech.speak(
+        {
+          text,
+          lang: cue.lang,
+          ...(voiceId ? { voiceId } : {}),
+          rate,
+          pitch: s.pitch,
+          volume: s.volume,
+        },
+        controller.signal,
+      );
+      if (this.#speaking?.controller === controller) this.#opts.onSpeech?.({ type: 'end', cue });
+    } catch (error) {
+      if (!isAbortError(error) && !this.#warnedLangs.has(cue.lang)) {
+        this.#warnedLangs.add(cue.lang);
+        this.#opts.logger?.warn('[Lee YouTube voz] no se pudo leer:', error);
+      }
+    } finally {
+      if (this.#speaking?.controller === controller) {
+        this.#speaking = undefined;
+        this.#afterSpeech();
+      }
+    }
+  }
+
+  #afterSpeech() {
+    if (this.#pausedByUs) {
+      this.#pausedByUs = false;
+      void this.#media.play();
+    }
+    clearTimeout(this.#unduckTimer);
+    this.#unduckTimer = setTimeout(() => {
+      if (!this.#speaking) this.#volume.setSpeaking(false);
+    }, UNDUCK_DELAY_MS);
+    this.#updateState();
+    this.#tick();
+  }
+
+  /** Corta la frase en curso (si la hay) y sube el volumen al momento. */
+  #cancel(type: 'cancel'): Speaking | undefined {
+    const current = this.#speaking;
+    if (current) {
+      this.#speaking = undefined;
+      current.controller.abort();
+      this.#opts.speech.cancel();
+      this.#opts.onSpeech?.({ type, cue: current.cue });
+    }
+    clearTimeout(this.#unduckTimer);
+    if (!this.#disposed) this.#volume.setSpeaking(false);
+    this.#updateState();
+    return current;
+  }
+
+  /* -------------------------------- eventos --------------------------------- */
+
+  #onPause() {
+    if (this.#pausedByUs) return this.#updateState(); // pausa nuestra (política "pause")
+    const interrupted = this.#cancel('cancel');
+    // Al reanudar, la frase cortada se repite si aún está en su ventana.
+    if (interrupted) this.#next = Math.min(this.#next, interrupted.index);
+  }
+
+  #onSeeking() {
+    this.#pausedByUs = false;
+    this.#cancel('cancel');
+  }
+
+  #onSeeked() {
+    this.#reposition();
+    this.#tick();
+  }
+
+  #onAd(showing: boolean) {
+    if (showing) {
+      if (this.#pausedByUs) this.#pausedByUs = false;
+      this.#cancel('cancel');
+    } else {
+      this.#reposition(); // al volver del anuncio el tiempo vuelve a ser el del vídeo
+      this.#tick();
+    }
+  }
+
+  #onLiveCues(batch: Cue[]) {
+    const t = this.#now();
+    const { offsetMs, leadMs } = this.#settings;
+    // En vivo cada frase llega cuando ya pasó en pantalla: se lee al llegar, con su duración.
+    for (const cue of batch) {
+      const duration = Math.max(MIN_LIVE_WINDOW_MS, cue.endMs - cue.startMs);
+      const startMs = Math.max(0, Math.round(t - offsetMs + leadMs));
+      this.#cues.push({ ...cue, startMs, endMs: startMs + duration });
+    }
+    this.#tick();
+  }
+
+  /* --------------------------------- estado --------------------------------- */
+
+  #updateState() {
+    if (this.#disposed) return;
+    const ad = this.#opts.ads?.isShowing() ?? false;
+    let status: PlaybackState['status'];
+    if (!this.#hasSource) status = 'idle';
+    else if (ad) status = 'ad';
+    else if (this.#media.ended) status = 'idle';
+    else if (this.#media.paused && !this.#pausedByUs) status = 'paused';
+    else status = 'reading';
+    this.#emit({
+      status,
+      currentCueId: this.#speaking?.cue.id ?? null,
+      ...(this.#opts.videoId ? { videoId: this.#opts.videoId } : {}),
+    });
+  }
+
+  #emit(state: PlaybackState) {
+    const prev = this.#state;
+    if (
+      prev.status === state.status &&
+      prev.currentCueId === state.currentCueId &&
+      prev.videoId === state.videoId
+    ) {
+      return;
+    }
+    this.#state = state;
+    this.#opts.onState?.(state);
+  }
+}

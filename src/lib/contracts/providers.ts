@@ -1,0 +1,68 @@
+import type { Cue, Track, Voice } from './media';
+
+/*
+ * Interfaces de proveedores. Solo contratos: las implementaciones llegan en prompts posteriores.
+ * Las funciones no se modelan con Zod; los datos que cruzan contextos (Cue, Track, Voice) sí.
+ */
+
+/** Contexto con el que un proveedor decide si puede actuar. */
+export interface ProviderContext {
+  videoId: string;
+  /** Idioma preferido del usuario o de la interfaz (BCP 47). */
+  preferredLang?: string;
+}
+
+/** Cues completos (archivo, pista descargada) o en vivo (p. ej. leídos del DOM mientras se reproduce). */
+export type CueSource =
+  | { mode: 'complete'; cues: Cue[] }
+  | {
+      mode: 'live';
+      /** Recibe cada lote nuevo de cues; devuelve la función para cancelar la suscripción. */
+      subscribe(cb: (cues: Cue[]) => void): () => void;
+    };
+
+export interface SubtitleProvider {
+  readonly id: string;
+  /** Mayor número = se prueba antes. */
+  readonly priority: number;
+  isAvailable(ctx: ProviderContext): Promise<boolean>;
+  listTracks(videoId: string): Promise<Track[]>;
+  load(videoId: string, track: Track): Promise<CueSource>;
+}
+
+export interface SpeechRequest {
+  text: string;
+  lang: string;
+  voiceId?: string;
+  /** Multiplicador de velocidad (1 = normal). */
+  rate: number;
+  pitch: number;
+  /** 0..1 */
+  volume: number;
+}
+
+export interface SpeechProvider {
+  readonly id: string;
+  listVoices(): Promise<Voice[]>;
+  /** Resuelve al terminar de hablar; rechaza con AbortError si `signal` se aborta. */
+  speak(req: SpeechRequest, signal: AbortSignal): Promise<{ durationMs: number }>;
+  estimateDurationMs(text: string, rate: number): number;
+  cancel(): void;
+}
+
+export type TranslationAvailability = 'ready' | 'downloadable' | 'no';
+
+export interface TranslationProvider {
+  readonly id: string;
+  /**
+   * Asíncrono porque las APIs reales (Translator API de Chrome) lo son.
+   * Desviación consciente del borrador del prompt 1, que lo mostraba síncrono.
+   */
+  availability(from: string, to: string): Promise<TranslationAvailability>;
+  translate(
+    texts: string[],
+    from: string,
+    to: string,
+    onProgress?: (done: number, total: number) => void,
+  ): Promise<string[]>;
+}

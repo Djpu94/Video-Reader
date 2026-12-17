@@ -1,0 +1,14 @@
+.popup {
+  width: 240px;
+  padding: 12px 16px;
+}
+.popup h1 {
+  font-size: 16px;
+  margin: 0 0 12px;
+}
+.switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}

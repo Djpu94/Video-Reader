@@ -12,6 +12,7 @@ function makeRouter() {
     {
       'background/content-ready': (_p, s) => ({ tabId: s.tab?.id ?? null }),
       'background/video-changed': () => null,
+      'background/subtitles-state': () => null,
       'background/ping': () => ({ pong: true, from: 'background' }),
       'background/get-tab-state': () => {
         throw new Error('boom');

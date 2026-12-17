@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { SubtitlesStateSchema } from '../contracts/subtitles';
 import { VideoIdSchema } from './protocol';
 
 /*
@@ -22,12 +23,15 @@ export const BRIDGE_NS = 'lee-youtube';
 export const ToIsolatedSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('main/ready') }),
   z.object({ type: z.literal('main/player-video'), videoId: VideoIdSchema.nullable() }),
+  z.object({ type: z.literal('main/subtitles-state'), state: SubtitlesStateSchema }),
 ]);
 export type ToIsolated = z.infer<typeof ToIsolatedSchema>;
 
 /** Mensajes isolated → MAIN. */
 export const ToMainSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('isolated/get-player-video') }),
+  z.object({ type: z.literal('isolated/select-track'), trackId: z.string().min(1) }),
+  z.object({ type: z.literal('isolated/reload-subtitles') }),
 ]);
 export type ToMain = z.infer<typeof ToMainSchema>;
 

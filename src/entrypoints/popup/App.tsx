@@ -1,4 +1,5 @@
 import { useSettings } from '@/lib/ui/use-settings';
+import { SubtitlesDebug } from './SubtitlesDebug';
 
 export function App() {
   const { settings, update } = useSettings();
@@ -18,6 +19,7 @@ export function App() {
         />
         <span>Leer en voz alta</span>
       </label>
+      <SubtitlesDebug />
     </main>
   );
 }

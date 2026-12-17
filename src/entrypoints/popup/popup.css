@@ -1,5 +1,5 @@
 .popup {
-  width: 240px;
+  width: 280px;
   padding: 12px 16px;
 }
 .popup h1 {
@@ -11,4 +11,37 @@
   align-items: center;
   gap: 8px;
   cursor: pointer;
+}
+
+/* Panel de depuración temporal (prompt 2). Colores del sistema de diseño. */
+.debug {
+  margin-top: 14px;
+  padding: 8px 10px;
+  border: 1px dashed #d9cbb9;
+  border-radius: 8px;
+  font-size: 12px;
+}
+.debug h2 {
+  margin: 0 0 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #8a7d72;
+}
+.debug p {
+  margin: 0;
+}
+.debug [data-status="capture-failed"] {
+  color: #b4482a;
+}
+.debug-track {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+.debug-track select {
+  flex: 1;
+  min-width: 0;
 }

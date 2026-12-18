@@ -5,11 +5,23 @@ import { createRouter, sendMessage } from '@/lib/messaging/bus';
 import { createIsolatedBridge, createNonce } from '@/lib/messaging/page-bridge';
 import { PlaybackController } from '@/lib/playback/controller';
 import { playerAdSignal } from '@/lib/playback/media';
-import { getSettings, watchSettings } from '@/lib/settings';
+import { getSettings, updateSettings, watchSettings } from '@/lib/settings';
 import { FakeSpeechProvider } from '@/lib/speech/fake-speech';
 import { SwitchableSpeech } from '@/lib/speech/switchable';
 import { SystemSpeechProvider } from '@/lib/speech/system-speech';
+import { PlayerButton } from '@/lib/youtube/player-button';
 import { watchVideoId } from '@/lib/youtube/video-id';
+
+const findVideo = () => document.querySelector<HTMLVideoElement>('#movie_player video');
+
+/** Título del vídeo tal como lo pone YouTube en la pestaña ("(3) Título - YouTube"). */
+function videoTitle(): string | undefined {
+  const title = document.title
+    .replace(/^\(\d+\)\s*/, '')
+    .replace(/\s+-\s+YouTube$/, '')
+    .trim();
+  return title || undefined;
+}
 
 /** Content script principal (isolated world): estado, voz y sincronización. */
 export default defineContentScript({
@@ -24,7 +36,7 @@ export default defineContentScript({
     const speech = new SwitchableSpeech(new SystemSpeechProvider());
     const playback = new PlaybackController({
       speech,
-      findMedia: () => document.querySelector<HTMLVideoElement>('#movie_player video'),
+      findMedia: findVideo,
       ads: playerAdSignal(document),
       requestFrame: (cb) => requestAnimationFrame(cb),
       cancelFrame: (id) => cancelAnimationFrame(id),
@@ -53,19 +65,53 @@ export default defineContentScript({
     });
 
     const stopRouter = createRouter('content', {
-      'content/get-state': () => ({ videoId, url: location.href }),
+      'content/get-state': () => {
+        const title = videoId ? videoTitle() : undefined;
+        return { videoId, url: location.href, ...(title ? { title } : {}) };
+      },
       'content/get-subtitles-state': () => subtitles,
       'content/get-playback-state': () => playback.state,
       'content/select-track': ({ trackId }) => {
         bridge.send({ type: 'isolated/select-track', trackId });
         return null;
       },
+      'content/enable-cc': () => {
+        bridge.send({ type: 'isolated/enable-cc' });
+        return null;
+      },
+      'content/toggle-pause': () => {
+        const video = findVideo();
+        if (!video) return { paused: null };
+        if (video.paused) {
+          video.play().catch(() => {});
+          return { paused: false };
+        }
+        video.pause();
+        return { paused: true };
+      },
+      'content/announce': ({ text }) => {
+        button?.announce(text);
+        return null;
+      },
     }).listen();
 
-    const stopSettings = watchSettings((next) => playback.setSettings(next));
+    // Botón en la barra del reproductor (solo en el documento principal, no en iframes).
+    const button =
+      window.top === window
+        ? new PlayerButton(document, {
+            onToggle: () => void getSettings().then((s) => updateSettings({ enabled: !s.enabled })),
+          })
+        : undefined;
+
+    const stopSettings = watchSettings((next) => {
+      playback.setSettings(next);
+      button?.setEnabled(next.enabled);
+    });
     void (async () => {
       if ((await getDebugFlags()).fakeSpeech) speech.use(new FakeSpeechProvider());
-      playback.setSettings(await getSettings());
+      const settings = await getSettings();
+      playback.setSettings(settings);
+      button?.setEnabled(settings.enabled);
       bridge.send({ type: 'isolated/get-cues' }); // por si el MAIN world ya tenía frases
     })();
 
@@ -86,6 +132,7 @@ export default defineContentScript({
       stopRouter();
       bridge.dispose();
       playback.dispose();
+      button?.dispose();
     });
   },
 });

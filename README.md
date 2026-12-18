@@ -23,7 +23,8 @@ src/
     background.ts            service worker (router "background/*")
     youtube.content.ts       content script, isolated world (router "content/*")
     youtube-main.content.ts  content script, MAIN world (puente postMessage)
-    popup/  options/         UI en Preact
+    popup/                   popup (360 px): interruptor, estado, voz, velocidad, idioma
+    options/                 página de opciones: "Voz y lectura" y "Sincronización"
     offscreen/               documento offscreen (aún no se crea en runtime)
   lib/
     contracts/   Cue, Track, Voice (Zod) e interfaces de proveedores
@@ -33,7 +34,10 @@ src/
     subtitles/   parser json3, segmentador, orquestador y proveedores (captura, transcripción, DOM)
     speech/      voz del sistema (speechSynthesis), estimador de duración, voz simulada
     playback/    planificador (Scheduler), volumen (ducking/doblaje), controlador del content script
-    youtube/     extracción y seguimiento del videoId, acceso al reproductor (MAIN world)
+    youtube/     videoId, acceso al reproductor (MAIN world), botón de la barra del reproductor
+    i18n/        t() y textos en español (toda cadena visible pasa por aquí)
+    ui/          tokens de diseño, componentes compartidos (components/), estados, voces (voice/)
+    commands.ts  atajos de teclado (chrome.commands)
 tests/unit  tests/e2e  tests/fixtures (json3, respuesta del reproductor, get_transcript)
 ```
 
@@ -89,9 +93,7 @@ __leeyt.captured(); // respuestas timedtext capturadas
 copy(__leeyt.rawJson3()); // json3 real de la última captura (para fixtures)
 ```
 
-El popup muestra un panel de depuración **temporal** con el resumen
-(`142 frases · inglés · automáticos · fuente: captura`) y un selector de pista. Acepta
-`popup.html?tabId=<id>` para apuntar a una pestaña concreta (lo usan los E2E).
+El popup acepta `popup.html?tabId=<id>` para apuntar a una pestaña concreta (lo usan los E2E).
 
 ### Prueba manual en YouTube real
 
@@ -112,7 +114,8 @@ Corre en el content script (isolated world). Las frases llegan del MAIN world po
 cuando el interruptor está encendido y hay `<video>`; al apagarlo lo destruye.
 
 - **Voz:** `SystemSpeechProvider` (`speechSynthesis`), solo voces con `localService === true` y sin
-  las "Google ...". Voz: la favorita del idioma, la elegida, o una del idioma de la pista.
+  las "Google ...". Voz: la elegida para el idioma, si no la favorita, si no la que el sistema
+  escoja para el idioma de la pista.
 - **Estimador:** caracteres por segundo (15 al inicio) calibrados por voz con la duración real de
   cada frase leída.
 - **Planificador:** `requestAnimationFrame` + `timeupdate`. Habla en `inicio + offsetMs − leadMs`;
@@ -127,9 +130,11 @@ cuando el interruptor está encendido y hay `<video>`; al apagarlo lo destruye.
   Al apagar, el volumen y el mute vuelven exactamente a los originales (si el usuario los cambia
   entretanto, cuenta el último valor que puso).
 - **Texto:** hook `transformText(cue)` (identidad; los filtros llegan en el prompt 8).
-- **Evento `playback:state`** `{ status: 'reading'|'paused'|'ad'|'idle', currentCueId }`:
+- **Cambios en caliente:** si cambia la velocidad, el tono, el volumen o la voz mientras suena una
+  frase, se corta y se repite con los valores nuevos (se oye al momento, no en la frase siguiente).
+- **Evento `playback:state`** `{ status: 'reading'|'paused'|'ad'|'idle', currentCueId, currentText? }`:
   content → `background/playback-state` → SW → `ui/playback-state`; también
-  `content/get-playback-state`. El panel de depuración del popup lo muestra.
+  `content/get-playback-state`.
 
 Trazas en la consola de YouTube (nivel _Verbose_): `[Lee YouTube voz] start|end|cancel|skip <id>`.
 
@@ -141,3 +146,47 @@ Voz simulada para pruebas (sin audio, tarda lo que estima), desde una página de
 Con un vídeo de subtítulos manuales: activa _Verbose_ en la consola, reproduce y compara el instante
 de cada `start` con el inicio de la frase (`__leeyt.dump()`). El objetivo es < 300 ms; ajusta
 `leadMs` (150 por defecto) según la latencia de tu voz.
+
+## Interfaz (prompt 4)
+
+- **Popup (360 px):** interruptor "Leer en voz alta", pastilla de estado (punto + texto), aviso
+  según el estado, "Ahora suena" (miniatura, título y frase), voz del idioma de los subtítulos
+  (muestra "Oír", favorita, "Cambiar voz" abre el selector), velocidad 0,5–3× con marcas,
+  "Más opciones" (tono, volumen, desfase), pista de subtítulos con chip "Automáticos"/"Manuales" y
+  accesos rápidos (Ajustes, Sincronización, Atajos).
+- **Estados** (`src/lib/ui/status.ts`, una sola función para pastilla y aviso):
+
+  | Situación                   | Pastilla                | Aviso                                    |
+  | --------------------------- | ----------------------- | ---------------------------------------- |
+  | Pestaña sin vídeo           | Sin vídeo               | "Abre un vídeo de YouTube"               |
+  | Interruptor apagado         | Apagado                 | solo problemas de subtítulos             |
+  | `loading`                   | Buscando subtítulos…    | discreto                                 |
+  | `no-subtitles`              | Sin subtítulos          | "Este vídeo no tiene subtítulos"         |
+  | `capture-failed`            | Sin acceso a subtítulos | error + botón **Activar CC por mí**      |
+  | `ready` + `reading`         | Leyendo ahora… (pulso)  | —                                        |
+  | `ready` + `paused` / `idle` | En pausa / Listo        | discreto: "Subtítulos listos · N frases" |
+  | `ready` + `ad`              | Anuncio                 | "Me callo durante el anuncio…"           |
+
+  "Activar CC por mí" → `content/enable-cc` → puente `isolated/enable-cc`: el MAIN world pulsa
+  CC si estaba apagado y vuelve a cargar los subtítulos.
+- **Botón en el reproductor**, justo antes de CC: altavoz con ondas (encendido, con subrayado) o
+  altavoz tachado (apagado); `aria-pressed`, `aria-label` y tooltip con la acción
+  ("Activar/Desactivar lectura en voz alta"). YouTube rehace la barra al navegar: se comprueba cada
+  segundo que siga ahí.
+- **Opciones:** menú lateral; "Voz y lectura" (voces por idioma con muestra y favorita, velocidad,
+  tono, volumen, bajar el vídeo, doblaje) y "Sincronización" (desfase, anticipación, qué hacer si
+  una frase no cabe, atajos). Autoguardado con indicador "Guardado".
+- **Atajos** (`chrome.commands`, se cambian en `chrome://extensions/shortcuts`):
+  Alt+Shift+L encender/apagar · Alt+Shift+P pausar/reanudar el vídeo · Alt+Shift+. más rápido ·
+  Alt+Shift+, más lento (pasos de 0,1×). Cada atajo muestra un aviso breve sobre el vídeo.
+- **Voces:** el popup y las opciones listan las mismas voces locales que usa la lectura. Elegir una
+  voz la guarda en `voiceByLang` (por idioma base); marcarla favorita también la elige.
+- **Guardado:** cambios optimistas; las barras escriben en `storage.sync` 200–300 ms después de
+  moverse (y al soltar, al momento) para no pasar de ~120 escrituras/min. Con el reinicio de la
+  frase en el Scheduler, un cambio de velocidad o voz se oye en menos de 1 s (E2E).
+- **Tema:** claro/oscuro según el sistema; tokens en `src/lib/ui/tokens.css`. Componentes
+  compartidos en `src/lib/ui/components`: `Switch`, `Slider`, `Select`, `Chip`, `StatusPill`,
+  `Toast`, `Notice`, `Modal`.
+- **Accesibilidad:** cada control tiene nombre accesible y foco visible (3 px); el popup se usa
+  solo con teclado; axe (WCAG 2.1 AA) sin infracciones en claro y oscuro (`tests/e2e/ui.spec.ts`).
+- **Textos:** todos pasan por `t()` (`src/lib/i18n`); solo español por ahora.

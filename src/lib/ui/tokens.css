@@ -1,0 +1,85 @@
+/*
+ * Tokens de diseño compartidos (popup, opciones y los paneles de prompts siguientes).
+ * Claro por defecto; oscuro siguiendo al sistema. Los pares texto/fondo cumplen AA (4,5:1).
+ */
+:root {
+  color-scheme: light dark;
+
+  --vr-font: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --vr-font-display: "Fraunces", Georgia, "Times New Roman", serif;
+
+  --vr-bg: #fffcf7;
+  --vr-surface: #ffffff;
+  --vr-surface-soft: #f7f0e6;
+  --vr-text: #2b231d;
+  --vr-muted: #6e6157;
+  --vr-border: #e8ddcf;
+  --vr-border-strong: #b9a894;
+
+  --vr-accent: #a8401f; /* texto/enlaces de acento */
+  --vr-accent-fill: #b4482a; /* fondo de botones primarios (texto blanco) */
+  --vr-accent-fill-hover: #9a3a1c;
+  --vr-on-accent: #ffffff;
+  --vr-accent-soft: #fbede5;
+  --vr-accent-border: #c2532f;
+
+  --vr-ok-bg: #e1f0e4;
+  --vr-ok-text: #24573a;
+  --vr-ok-dot: #2f6b47;
+  --vr-neutral-bg: #f1ece6;
+  --vr-neutral-text: #5c5047;
+  --vr-neutral-dot: #8a7d72;
+  --vr-chip-bg: #e5eef8;
+  --vr-chip-text: #1f4e7a;
+  --vr-danger-bg: #fce9e4;
+  --vr-danger-text: #8e2f17;
+  --vr-danger-border: #e3a593;
+
+  --vr-switch-off: #8a7d72;
+  --vr-knob: #ffffff;
+  --vr-knob-text: #2b231d;
+
+  --vr-focus: #c2532f;
+  --vr-radius-sm: 8px;
+  --vr-radius: 12px;
+  --vr-radius-lg: 16px;
+  --vr-shadow: 0 8px 28px rgb(43 35 29 / 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --vr-bg: #1c1814;
+    --vr-surface: #26201b;
+    --vr-surface-soft: #2e2721;
+    --vr-text: #f4ece3;
+    --vr-muted: #c2b4a6;
+    --vr-border: #3e352e;
+    --vr-border-strong: #7d6e61;
+
+    --vr-accent: #f09a78;
+    --vr-accent-fill: #f09a78;
+    --vr-accent-fill-hover: #f5b195;
+    --vr-on-accent: #1c1814;
+    --vr-accent-soft: #3a2a22;
+    --vr-accent-border: #e0754f;
+
+    --vr-ok-bg: #1f3326;
+    --vr-ok-text: #a6dbb5;
+    --vr-ok-dot: #5dbb7e;
+    --vr-neutral-bg: #332b25;
+    --vr-neutral-text: #d6cabe;
+    --vr-neutral-dot: #a5978a;
+    --vr-chip-bg: #1e2e40;
+    --vr-chip-text: #b3d0ef;
+    --vr-danger-bg: #3d2320;
+    --vr-danger-text: #f7b4a3;
+    --vr-danger-border: #7a3a2c;
+
+    --vr-switch-off: #7d6e61;
+    --vr-knob: #f4ece3;
+    --vr-knob-text: #1c1814;
+
+    --vr-focus: #f09a78;
+    --vr-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+  }
+}

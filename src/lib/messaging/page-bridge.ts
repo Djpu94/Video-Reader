@@ -42,6 +42,8 @@ export const ToMainSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('isolated/select-track'), trackId: z.string().min(1) }),
   z.object({ type: z.literal('isolated/reload-subtitles') }),
   z.object({ type: z.literal('isolated/get-cues') }),
+  /** Encender CC en el reproductor y volver a buscar subtítulos. */
+  z.object({ type: z.literal('isolated/enable-cc') }),
 ]);
 export type ToMain = z.infer<typeof ToMainSchema>;
 

@@ -1,14 +1,9 @@
 import { render } from 'preact';
 import '@/lib/ui/base.css';
+import './options.css';
+import { t } from '@/lib/i18n';
+import { OptionsApp } from './App';
 
-function Options() {
-  return (
-    <main style={{ padding: '16px 24px' }}>
-      <h1>Lee YouTube — opciones</h1>
-      <p>Las opciones llegarán en próximas versiones.</p>
-    </main>
-  );
-}
-
+document.title = `${t('app.name')} · ${t('options.title')}`;
 const root = document.getElementById('app');
-if (root) render(<Options />, root);
+if (root) render(<OptionsApp />, root);

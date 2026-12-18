@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { detectLanguage } from '@/lib/subtitles/language';
-import { describeSubtitles } from '@/lib/ui/subtitles-summary';
 
 function scope(
   results: { detectedLanguage: string; confidence: number }[],
@@ -40,29 +39,5 @@ describe('detectLanguage', () => {
       },
     };
     expect(await detectLanguage('hola', broken)).toBeUndefined();
-  });
-});
-
-describe('describeSubtitles (panel de depuración)', () => {
-  it('resume el estado como en el entregable', () => {
-    expect(
-      describeSubtitles({
-        status: 'ready',
-        videoId: 'dQw4w9WgXcQ',
-        cueCount: 142,
-        source: 'capture',
-        track: {
-          id: 'a.en',
-          lang: 'en',
-          label: 'English (auto-generated)',
-          kind: 'auto',
-          isTranslatable: true,
-        },
-      }),
-    ).toBe('142 frases · inglés · automáticos · fuente: captura');
-    expect(describeSubtitles({ status: 'no-subtitles', videoId: 'dQw4w9WgXcQ' })).toBe(
-      'Este vídeo no tiene subtítulos',
-    );
-    expect(describeSubtitles(null)).toBe('Abre un vídeo de YouTube');
   });
 });

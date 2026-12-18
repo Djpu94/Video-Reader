@@ -1,25 +1,74 @@
+import { useState } from 'preact/hooks';
+import { browser } from 'wxt/browser';
+import type { Voice } from '@/lib/contracts';
+import { t } from '@/lib/i18n';
+import { sendToTab } from '@/lib/messaging/bus';
+import { Toast, useToast } from '@/lib/ui/components';
 import { useSettings } from '@/lib/ui/use-settings';
-import { SubtitlesDebug } from './SubtitlesDebug';
+import { useTabState } from '@/lib/ui/use-tab-state';
+import { chooseVoice, toggleFavorite } from '@/lib/ui/voice/model';
+import { autoVoiceId, playSample, useVoices } from '@/lib/ui/voice/use-voices';
+import { VoicePicker } from '@/lib/ui/voice/VoicePicker';
+import { PopupView, type QuickLink, readingLang } from './PopupView';
+
+const LINKS: Record<QuickLink, string> = {
+  voice: browser.runtime.getURL('/options.html#voz'),
+  sync: browser.runtime.getURL('/options.html#sync'),
+  shortcuts: 'chrome://extensions/shortcuts',
+};
 
 export function App() {
   const { settings, update } = useSettings();
+  const tab = useTabState();
+  const voices = useVoices();
+  const toast = useToast();
+  const [pickerLang, setPickerLang] = useState<string | null>(null);
+  const lang = readingLang(tab.subtitles);
+
+  const sample = (voice: Voice | undefined, sampleLang: string) => {
+    if (!settings) return;
+    playSample(voice?.lang ?? sampleLang, voice?.id, settings).catch(() =>
+      toast.show(t('voice.sampleError'), 'error'),
+    );
+  };
 
   return (
-    <main class="popup">
-      <h1>Lee YouTube</h1>
-      <label class="switch">
-        <input
-          type="checkbox"
-          role="switch"
-          data-testid="toggle-enabled"
-          checked={settings?.enabled ?? false}
-          aria-checked={settings?.enabled ?? false}
-          disabled={!settings}
-          onChange={(e) => void update({ enabled: e.currentTarget.checked })}
+    <>
+      <PopupView
+        settings={settings}
+        tab={tab}
+        voices={voices}
+        autoVoiceId={autoVoiceId(lang)}
+        onUpdate={(patch, opts) => void update(patch, opts)}
+        onEnableCc={async () => {
+          if (tab.tabId == null) return;
+          await sendToTab(tab.tabId, { type: 'content/enable-cc' }).catch(() => {});
+        }}
+        onSelectTrack={(trackId) => {
+          if (tab.tabId == null) return;
+          void sendToTab(tab.tabId, { type: 'content/select-track', trackId }).catch(() => {});
+        }}
+        onSample={sample}
+        onOpenVoicePicker={setPickerLang}
+        links={LINKS}
+        onOpenLink={(link) => {
+          void browser.tabs.create({ url: LINKS[link] });
+          window.close();
+        }}
+      />
+      {settings && voices && (
+        <VoicePicker
+          open={pickerLang !== null}
+          onClose={() => setPickerLang(null)}
+          settings={settings}
+          voices={voices}
+          lang={pickerLang ?? lang}
+          onChoose={(l, v) => void update(chooseVoice(settings, l, v.id))}
+          onToggleFavorite={(l, v) => void update(toggleFavorite(settings, l, v.id))}
+          onSample={(v) => sample(v, v.lang)}
         />
-        <span>Leer en voz alta</span>
-      </label>
-      <SubtitlesDebug />
-    </main>
+      )}
+      <Toast message={toast.message} />
+    </>
   );
 }

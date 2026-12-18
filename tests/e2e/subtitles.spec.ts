@@ -46,7 +46,7 @@ test('proveedor 1 (captura): reutiliza el json3 del reproductor y el popup lo re
   const dumped = await page.evaluate(() => window.__leeyt?.dump().map((c) => c.text));
   expect(dumped?.[0]).toBe("so today we're going to talk about captions.");
 
-  // Panel de depuración del popup apuntando a esa pestaña.
+  // El popup, apuntando a esa pestaña, lo resume.
   const popup = await context.newPage();
   await popup.goto(`chrome-extension://${extensionId}/popup.html`);
   const tabId = await popup.evaluate(async () => {
@@ -54,9 +54,9 @@ test('proveedor 1 (captura): reutiliza el json3 del reproductor y el popup lo re
     return tab?.id;
   });
   await popup.goto(`chrome-extension://${extensionId}/popup.html?tabId=${tabId}`);
-  await expect(popup.getByTestId('subtitles-summary')).toHaveText(
-    '4 frases · inglés · automáticos · fuente: captura',
-  );
+  await expect(popup.getByTestId('notice')).toHaveText('Subtítulos listos · 4 frases · inglés');
+  await expect(popup.getByRole('combobox', { name: 'Subtítulos del vídeo' })).toHaveValue('a.en');
+  await expect(popup.getByTestId('track-kind')).toHaveText('Automáticos');
 });
 
 test('proveedor 2 (transcripción) cuando timedtext viene vacío', async ({ context }) => {

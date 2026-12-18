@@ -1,0 +1,154 @@
+.opt-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: 100vh;
+}
+.opt-side {
+  background: var(--vr-surface-soft);
+  border-right: 1px solid var(--vr-border);
+  padding: 24px 16px;
+}
+.opt-brand {
+  font-family: var(--vr-font-display);
+  font-size: 20px;
+  font-weight: 600;
+  margin-bottom: 20px;
+  padding: 0 10px;
+}
+.opt-side ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.opt-side a {
+  display: block;
+  padding: 8px 10px;
+  border-radius: var(--vr-radius-sm);
+  color: var(--vr-text);
+  text-decoration: none;
+  font-weight: 600;
+}
+.opt-side a:hover {
+  background: var(--vr-border);
+}
+.opt-side a[aria-current="page"] {
+  background: var(--vr-accent-soft);
+  color: var(--vr-accent);
+  box-shadow: inset 3px 0 0 var(--vr-accent-border);
+}
+.opt-main {
+  padding: 24px 32px 48px;
+  max-width: 680px;
+}
+.opt-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.opt-header h1 {
+  font-family: var(--vr-font-display);
+  font-size: 26px;
+  font-weight: 600;
+}
+.opt-save {
+  min-height: 1.4em;
+  font-weight: 600;
+  color: var(--vr-muted);
+}
+.opt-save-saved {
+  color: var(--vr-ok-text);
+}
+.opt-save-error {
+  color: var(--vr-danger-text);
+}
+.opt-section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.opt-section h2 {
+  font-size: 20px;
+}
+.opt-intro {
+  color: var(--vr-muted);
+  margin-top: -10px;
+}
+.opt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 18px 20px;
+}
+.opt-card h3 {
+  font-size: 15px;
+}
+.opt-radios {
+  border: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.opt-radios legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: 8px;
+}
+.opt-radio {
+  display: grid;
+  grid-template-columns: 22px 1fr;
+  column-gap: 8px;
+  align-items: center;
+}
+.opt-radio input {
+  accent-color: var(--vr-accent-fill);
+  width: 18px;
+  height: 18px;
+  margin: 0;
+}
+.opt-radio label {
+  cursor: pointer;
+}
+.opt-radio .vr-hint {
+  grid-column: 2;
+}
+.opt-shortcuts {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.opt-shortcuts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.opt-shortcuts dd {
+  margin: 0;
+  color: var(--vr-muted);
+}
+kbd {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vr-text);
+  background: var(--vr-surface-soft);
+  border: 1px solid var(--vr-border-strong);
+  border-radius: 6px;
+  padding: 1px 6px;
+}
+@media (max-width: 640px) {
+  .opt-layout {
+    grid-template-columns: 1fr;
+  }
+  .opt-side {
+    border-right: none;
+    border-bottom: 1px solid var(--vr-border);
+  }
+}

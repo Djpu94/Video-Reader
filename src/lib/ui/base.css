@@ -1,8 +1,36 @@
+@import "./tokens.css";
+@import "./components.css";
+
 :root {
-  color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  font-family: var(--vr-font);
   font-size: 14px;
+  line-height: 1.4;
+  color: var(--vr-text);
+  background: var(--vr-bg);
 }
 body {
   margin: 0;
+  background: var(--vr-bg);
+  color: var(--vr-text);
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+a {
+  color: var(--vr-accent);
+}
+:focus-visible {
+  outline: 3px solid var(--vr-focus);
+  outline-offset: 2px;
+}
+.vr-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }

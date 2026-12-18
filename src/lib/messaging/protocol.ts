@@ -53,6 +53,10 @@ export const MESSAGES = {
       title: z.string().optional(),
     }),
   ),
+  /** Atajo "pausar": pausa o reanuda el vídeo. Responde si quedó en pausa (null = sin vídeo). */
+  'content/toggle-pause': def({}, z.object({ paused: z.boolean().nullable() })),
+  /** Aviso breve sobre el reproductor (respuesta a un atajo de teclado). */
+  'content/announce': def({ text: z.string().min(1).max(200) }, z.null()),
   // popup → content (chrome.tabs.sendMessage)
   'content/get-subtitles-state': def({}, SubtitlesStateSchema),
   'content/select-track': def({ trackId: z.string().min(1) }, z.null()),

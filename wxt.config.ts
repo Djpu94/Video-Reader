@@ -1,5 +1,6 @@
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'wxt';
+import { manifestCommands } from './src/lib/commands';
 
 // https://wxt.dev/api/config.html
 export default defineConfig({
@@ -15,5 +16,6 @@ export default defineConfig({
     minimum_chrome_version: '116',
     permissions: ['storage', 'offscreen', 'sidePanel', 'scripting'],
     host_permissions: ['*://*.youtube.com/*'],
+    commands: manifestCommands(),
   },
 });

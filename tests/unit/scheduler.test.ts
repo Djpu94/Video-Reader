@@ -71,7 +71,11 @@ describe('Scheduler: sincronización básica', () => {
     expect(states.at(-1)).toEqual({ status: 'paused', currentCueId: null });
     media.play();
     await step(1_050);
-    expect(states.at(-1)).toEqual({ status: 'reading', currentCueId: 'c0' });
+    expect(states.at(-1)).toEqual({
+      status: 'reading',
+      currentText: 'aaaaaaaaaa',
+      currentCueId: 'c0',
+    });
     await step(600);
     expect(states.at(-1)).toEqual({ status: 'reading', currentCueId: null });
   });
@@ -95,14 +99,76 @@ describe('Scheduler: sincronización básica', () => {
     expect(speech.requests.map((r) => r.text)).toEqual(['BBBBBBBBBB', 'CCCCCCCCCC']);
   });
 
-  it('usa la voz favorita del idioma si la hay', async () => {
-    const { media, speech, step } = setup({
+  it('usa la voz elegida para el idioma; si no hay, la favorita', async () => {
+    const chosen = setup({
       voiceByLang: { en: 'elegida' },
       favoriteVoiceByLang: { 'en-US': 'favorita' },
     });
+    chosen.media.play();
+    await chosen.step(1_050);
+    expect(chosen.speech.requests[0]?.voiceId).toBe('elegida');
+
+    const fav = setup({ favoriteVoiceByLang: { 'en-US': 'favorita' } });
+    fav.media.play();
+    await fav.step(1_050);
+    expect(fav.speech.requests[0]?.voiceId).toBe('favorita');
+  });
+
+  it('expone el texto de la frase que suena en playback:state', async () => {
+    const { media, states, step } = setup();
     media.play();
     await step(1_050);
-    expect(speech.requests[0]?.voiceId).toBe('favorita');
+    expect(states.at(-1)).toMatchObject({ currentCueId: 'c0', currentText: 'aaaaaaaaaa' });
+    await step(600);
+    expect(states.at(-1)?.currentText).toBeUndefined();
+  });
+});
+
+describe('Scheduler: cambios de ajustes en caliente', () => {
+  it('cambiar la velocidad a mitad de frase la repite al momento con la velocidad nueva', async () => {
+    const { media, speech, scheduler, events, step } = setup();
+    media.play();
+    await step(1_100);
+    expect(speech.requests).toHaveLength(1);
+    scheduler.updateSettings({ ...SETTINGS, speed: 1.5 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(events).toContain('cancel c0');
+    expect(speech.requests.map((r) => [r.text, r.rate])).toEqual([
+      ['aaaaaaaaaa', 1],
+      ['aaaaaaaaaa', 1.5],
+    ]);
+  });
+
+  it('cambiar la voz a mitad de frase la repite con la voz nueva', async () => {
+    const { media, speech, scheduler, step } = setup();
+    media.play();
+    await step(1_100);
+    scheduler.updateSettings({ ...SETTINGS, voiceByLang: { en: 'otra' } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(speech.requests.at(-1)).toMatchObject({ text: 'aaaaaaaaaa', voiceId: 'otra' });
+  });
+
+  it('un cambio que no se oye (desfase) no corta la frase', async () => {
+    const { media, speech, scheduler, events, step } = setup();
+    media.play();
+    await step(1_100);
+    scheduler.updateSettings({ ...SETTINGS, offsetMs: 100 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(events).not.toContain('cancel c0');
+    expect(speech.requests).toHaveLength(1);
+  });
+
+  it('con el vídeo en pausa no habla: la frase se repite al reanudar', async () => {
+    const { media, speech, scheduler, step } = setup();
+    media.play();
+    await step(1_100);
+    media.pause();
+    scheduler.updateSettings({ ...SETTINGS, speed: 2 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(speech.requests).toHaveLength(1);
+    media.play();
+    await step(50);
+    expect(speech.requests.at(-1)).toMatchObject({ text: 'aaaaaaaaaa', rate: 2 });
   });
 });
 

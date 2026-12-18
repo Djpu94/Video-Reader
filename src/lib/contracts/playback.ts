@@ -14,5 +14,7 @@ export const PlaybackStateSchema = z.object({
   status: PlaybackStatusSchema,
   currentCueId: z.string().nullable(),
   videoId: z.string().optional(),
+  /** Texto de la frase que suena (para "Ahora suena" en la UI). Opcional: añadido en el prompt 4. */
+  currentText: z.string().optional(),
 });
 export type PlaybackState = z.infer<typeof PlaybackStateSchema>;

@@ -55,6 +55,22 @@ export const UNDUCK_DELAY_MS = 250;
 const PREPARE_AHEAD_MS = 2_000;
 const MIN_LIVE_WINDOW_MS = 1_500;
 
+const SPEECH_KEYS = ['speed', 'pitch', 'volume'] as const;
+
+/** ¿El cambio de settings se oye en la frase en curso? */
+export function affectsSpeech(a: SchedulerSettings, b: SchedulerSettings): boolean {
+  return (
+    SPEECH_KEYS.some((k) => a[k] !== b[k]) ||
+    !sameMap(a.voiceByLang, b.voiceByLang) ||
+    !sameMap(a.favoriteVoiceByLang, b.favoriteVoiceByLang)
+  );
+}
+
+function sameMap(a: Record<string, string>, b: Record<string, string>): boolean {
+  const ka = Object.keys(a);
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+}
+
 interface Prepared {
   index: number;
   text: string;
@@ -147,10 +163,24 @@ export class Scheduler {
     this.#tick();
   }
 
+  /**
+   * Aplica settings nuevos. Si cambia algo que se oye (velocidad, tono, volumen o voz) mientras
+   * suena una frase, esa frase se corta y se vuelve a decir con los valores nuevos: el cambio se
+   * oye al momento, no a partir de la frase siguiente.
+   */
   updateSettings(settings: SchedulerSettings): void {
+    const prev = this.#settings;
     this.#settings = settings;
     this.#prepared = undefined;
     this.#volume.setOptions({ ducking: settings.ducking, dubbing: settings.dubbing });
+    if (this.#speaking && affectsSpeech(prev, settings)) {
+      const interrupted = this.#cancel('cancel');
+      if (interrupted && !this.#blocked()) {
+        void this.#speak(interrupted.index, this.#now());
+        return;
+      }
+      if (interrupted) this.#next = Math.min(this.#next, interrupted.index);
+    }
     this.#tick();
   }
 
@@ -255,9 +285,10 @@ export class Scheduler {
     if (this.#prepared?.index === index) return this.#prepared;
     const cue = this.#cues[index] as Cue;
     const text = (this.#opts.transformText ?? identityTransform)(cue).trim();
+    // La voz elegida para el idioma manda; la favorita es la alternativa.
     const preferred =
-      lookupByLang(this.#settings.favoriteVoiceByLang, cue.lang) ??
-      lookupByLang(this.#settings.voiceByLang, cue.lang);
+      lookupByLang(this.#settings.voiceByLang, cue.lang) ??
+      lookupByLang(this.#settings.favoriteVoiceByLang, cue.lang);
     const voiceId = this.#opts.speech.resolveVoiceId?.(cue.lang, preferred) ?? preferred;
     this.#prepared = { index, text, voiceId };
     return this.#prepared;
@@ -402,6 +433,7 @@ export class Scheduler {
       status,
       currentCueId: this.#speaking?.cue.id ?? null,
       ...(this.#opts.videoId ? { videoId: this.#opts.videoId } : {}),
+      ...(this.#speaking ? { currentText: this.#speaking.cue.text } : {}),
     });
   }
 

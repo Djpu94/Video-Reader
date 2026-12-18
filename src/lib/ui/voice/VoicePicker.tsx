@@ -1,0 +1,51 @@
+import { useEffect, useState } from 'preact/hooks';
+import type { Voice } from '../../contracts';
+import { t } from '../../i18n';
+import type { Settings } from '../../settings';
+import { Modal } from '../components/Modal';
+import { chosenVoiceId, favoriteVoiceId } from './model';
+import { VoiceList } from './VoiceList';
+
+export interface VoicePickerProps {
+  open: boolean;
+  onClose: () => void;
+  settings: Settings;
+  voices: readonly Voice[];
+  /** Idioma inicial del filtro (el de los subtítulos). */
+  lang: string;
+  onChoose: (lang: string, voice: Voice) => void;
+  onToggleFavorite: (lang: string, voice: Voice) => void;
+  onSample: (voice: Voice) => void;
+}
+
+/** Selector de voz en un modal: filtro de idioma, muestra y favorita. */
+export function VoicePicker({
+  open,
+  onClose,
+  settings,
+  voices,
+  lang: initialLang,
+  onChoose,
+  onToggleFavorite,
+  onSample,
+}: VoicePickerProps) {
+  const [lang, setLang] = useState(initialLang);
+  useEffect(() => {
+    if (open) setLang(initialLang);
+  }, [open, initialLang]);
+
+  return (
+    <Modal open={open} title={t('voice.picker.title')} onClose={onClose} testId="voice-picker">
+      <VoiceList
+        voices={voices}
+        lang={lang}
+        onLangChange={setLang}
+        chosenId={chosenVoiceId(settings, lang) ?? favoriteVoiceId(settings, lang)}
+        favoriteId={favoriteVoiceId(settings, lang)}
+        onChoose={(v) => onChoose(lang, v)}
+        onToggleFavorite={(v) => onToggleFavorite(lang, v)}
+        onSample={onSample}
+      />
+    </Modal>
+  );
+}

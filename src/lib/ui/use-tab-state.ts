@@ -1,0 +1,89 @@
+import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import { browser } from 'wxt/browser';
+import type { PlaybackState, SubtitlesState } from '../contracts';
+import { createRouter, sendToTab } from '../messaging/bus';
+
+export interface TabState {
+  /** undefined mientras se averigua la pestaña. */
+  tabId: number | null | undefined;
+  /** false: la pestaña no tiene el content script (no es YouTube). */
+  connected: boolean;
+  videoId: string | null;
+  title: string | undefined;
+  subtitles: SubtitlesState | null;
+  playback: PlaybackState | null;
+}
+
+/** Pestaña objetivo: `?tabId=` (tests) o la pestaña activa. */
+async function resolveTabId(): Promise<number | null> {
+  const param = Number(new URLSearchParams(location.search).get('tabId'));
+  if (Number.isInteger(param) && param > 0) return param;
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  return tab?.id ?? null;
+}
+
+const EMPTY: Omit<TabState, 'tabId'> = {
+  connected: false,
+  videoId: null,
+  title: undefined,
+  subtitles: null,
+  playback: null,
+};
+
+/** Estado de la pestaña (vídeo, subtítulos, lectura), al día con las difusiones `ui/*`. */
+export function useTabState(): TabState & { refresh: () => void } {
+  const [tabId, setTabId] = useState<number | null | undefined>(undefined);
+  const [state, setState] = useState(EMPTY);
+  const videoRef = useRef<string | null>(null);
+  videoRef.current = state.videoId;
+
+  useEffect(() => {
+    void resolveTabId().then(setTabId);
+  }, []);
+
+  const refresh = useCallback(() => {
+    if (tabId == null) return;
+    void (async () => {
+      try {
+        const info = await sendToTab(tabId, { type: 'content/get-state' });
+        const [subtitles, playback] = await Promise.all([
+          sendToTab(tabId, { type: 'content/get-subtitles-state' }),
+          sendToTab(tabId, { type: 'content/get-playback-state' }),
+        ]);
+        setState({
+          connected: true,
+          videoId: info.videoId,
+          title: info.title,
+          subtitles,
+          playback,
+        });
+      } catch {
+        setState(EMPTY); // la pestaña no es YouTube
+      }
+    })();
+  }, [tabId]);
+
+  useEffect(() => {
+    if (tabId == null) return;
+    refresh();
+    return createRouter('ui', {
+      'ui/subtitles-state': ({ tabId: from, state: subtitles }) => {
+        if (from !== tabId) return null;
+        setState((s) => ({ ...s, subtitles }));
+        // Vídeo nuevo (navegación dentro de YouTube): título y demás datos al día.
+        if (subtitles.videoId && subtitles.videoId !== videoRef.current) refresh();
+        return null;
+      },
+      'ui/playback-state': ({ tabId: from, state: playback }) => {
+        if (from === tabId) setState((s) => ({ ...s, playback }));
+        return null;
+      },
+      'ui/tab-video-changed': ({ tabId: from }) => {
+        if (from === tabId) refresh();
+        return null;
+      },
+    }).listen();
+  }, [tabId, refresh]);
+
+  return { tabId, ...state, refresh };
+}

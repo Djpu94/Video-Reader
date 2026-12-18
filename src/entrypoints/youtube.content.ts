@@ -11,6 +11,15 @@ import { SwitchableSpeech } from '@/lib/speech/switchable';
 import { SystemSpeechProvider } from '@/lib/speech/system-speech';
 import { watchVideoId } from '@/lib/youtube/video-id';
 
+/** Título del vídeo tal como lo pone YouTube en la pestaña ("(3) Título - YouTube"). */
+function videoTitle(): string | undefined {
+  const title = document.title
+    .replace(/^\(\d+\)\s*/, '')
+    .replace(/\s+-\s+YouTube$/, '')
+    .trim();
+  return title || undefined;
+}
+
 /** Content script principal (isolated world): estado, voz y sincronización. */
 export default defineContentScript({
   matches: ['*://*.youtube.com/*'],
@@ -53,11 +62,18 @@ export default defineContentScript({
     });
 
     const stopRouter = createRouter('content', {
-      'content/get-state': () => ({ videoId, url: location.href }),
+      'content/get-state': () => {
+        const title = videoId ? videoTitle() : undefined;
+        return { videoId, url: location.href, ...(title ? { title } : {}) };
+      },
       'content/get-subtitles-state': () => subtitles,
       'content/get-playback-state': () => playback.state,
       'content/select-track': ({ trackId }) => {
         bridge.send({ type: 'isolated/select-track', trackId });
+        return null;
+      },
+      'content/enable-cc': () => {
+        bridge.send({ type: 'isolated/enable-cc' });
         return null;
       },
     }).listen();

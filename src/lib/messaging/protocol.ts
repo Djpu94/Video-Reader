@@ -44,11 +44,21 @@ export const MESSAGES = {
     z.object({ videoId: VideoIdSchema.nullable() }),
   ),
   // SW → content (chrome.tabs.sendMessage)
-  'content/get-state': def({}, z.object({ videoId: VideoIdSchema.nullable(), url: z.string() })),
+  'content/get-state': def(
+    {},
+    z.object({
+      videoId: VideoIdSchema.nullable(),
+      url: z.string(),
+      /** Título del vídeo (sin " - YouTube"). Opcional: añadido en el prompt 4. */
+      title: z.string().optional(),
+    }),
+  ),
   // popup → content (chrome.tabs.sendMessage)
   'content/get-subtitles-state': def({}, SubtitlesStateSchema),
   'content/select-track': def({ trackId: z.string().min(1) }, z.null()),
   'content/get-playback-state': def({}, PlaybackStateSchema),
+  /** "Activar CC por mí": enciende los subtítulos del reproductor y reintenta la carga. */
+  'content/enable-cc': def({}, z.null()),
   // SW → offscreen
   'offscreen/ping': def({}, Pong('offscreen')),
   // SW → popup / opciones (difusión; puede no haber nadie escuchando)

@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useId, useState } from 'preact/hooks';
 import type { PlaybackState, SubtitlesState, Voice } from '@/lib/contracts';
 import {
@@ -37,6 +38,8 @@ export interface PopupViewProps {
   /** URL de cada acceso rápido (se abren en una pestaña nueva con onOpenLink). */
   links: Record<QuickLink, string>;
   onOpenLink: (link: QuickLink) => void;
+  /** Sección "Traducir a…" (con estado propio; el contenedor la conecta). */
+  translate?: ComponentChildren;
 }
 
 const LINK_ORDER: [QuickLink, MessageKey][] = [
@@ -219,6 +222,13 @@ export function PopupView(props: PopupViewProps) {
                   )
                 }
               />
+            </section>
+          )}
+
+          {props.translate && (
+            <section class="popup-section" aria-labelledby="translate-title">
+              <h2 id="translate-title">{t('translate.section')}</h2>
+              {props.translate}
             </section>
           )}
 

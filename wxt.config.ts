@@ -1,12 +1,36 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import preact from '@preact/preset-vite';
 import { defineConfig } from 'wxt';
 import { manifestCommands } from './src/lib/commands';
+
+const require = createRequire(import.meta.url);
+/** Worker WASM de Bergamot: se copia tal cual a /bergamot/ (carga sus archivos por ruta relativa). */
+const BERGAMOT_DIR = path.join(
+  path.dirname(require.resolve('@browsermt/bergamot-translator/package.json')),
+  'worker',
+);
+const BERGAMOT_FILES = [
+  'translator-worker.js',
+  'bergamot-translator-worker.js',
+  'bergamot-translator-worker.wasm',
+];
 
 // https://wxt.dev/api/config.html
 export default defineConfig({
   srcDir: 'src',
   // Importaciones explícitas: el código se lee igual fuera de WXT (tests, editores).
   imports: false,
+  hooks: {
+    'build:publicAssets': (_wxt, assets) => {
+      for (const file of BERGAMOT_FILES) {
+        assets.push({
+          absoluteSrc: path.join(BERGAMOT_DIR, file),
+          relativeDest: `bergamot/${file}`,
+        });
+      }
+    },
+  },
   vite: () => ({
     plugins: [preact()],
   }),
@@ -15,7 +39,12 @@ export default defineConfig({
     description: 'Lee en voz alta los subtítulos de YouTube.',
     minimum_chrome_version: '116',
     permissions: ['storage', 'offscreen', 'sidePanel', 'scripting'],
-    host_permissions: ['*://*.youtube.com/*'],
+    // Bergamot: registro y modelos de traducción (se descargan una vez; luego, sin conexión).
+    host_permissions: ['*://*.youtube.com/*', 'https://bergamot.s3.amazonaws.com/*'],
+    // WebAssembly para el traductor Bergamot.
+    content_security_policy: {
+      extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'",
+    },
     commands: manifestCommands(),
   },
 });

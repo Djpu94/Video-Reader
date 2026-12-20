@@ -190,3 +190,68 @@ de cada `start` con el inicio de la frase (`__leeyt.dump()`). El objetivo es < 3
 - **Accesibilidad:** cada control tiene nombre accesible y foco visible (3 px); el popup se usa
   solo con teclado; axe (WCAG 2.1 AA) sin infracciones en claro y oscuro (`tests/e2e/ui.spec.ts`).
 - **Textos:** todos pasan por `t()` (`src/lib/i18n`); solo español por ahora.
+
+## Traducción local (prompt 5)
+
+Escuchar en otro idioma vídeos con subtítulos ajenos **sin enviar nada a internet**: el texto se
+traduce en el equipo. Solo se descargan, una vez, los paquetes/modelos de idioma.
+
+- **Dónde corre:** en el documento offscreen (contexto de la extensión, no de la página). El SW lo
+  crea bajo demanda (`chrome.offscreen`, motivo `WORKERS`) y lo vuelve a crear si Chrome lo cerró;
+  mientras hay trabajos, el offscreen avisa al SW cada 20 s (`background/keepalive`).
+- **Contrato `OffscreenJob`** `{ kind: 'translate' | 'tts', id, payload }` (`src/lib/offscreen`):
+  el cliente abre un puerto `job` hacia el SW, que lo reenvía por un puerto `offscreen-job`; las
+  respuestas llegan por partes (`chunk`* y `done` | `error`). Cerrar el puerto cancela el trabajo.
+  El prompt 6 añade el payload de `tts`.
+- **Proveedores** (en orden; se prefiere uno **listo** a uno que haya que descargar):
+  1. `ChromeTranslatorProvider`: Translator API de Chrome (`availability` / `create` con avance
+     de descarga).
+  2. `BergamotProvider`: respaldo con Bergamot (WASM de `@browsermt/bergamot-translator`) en un
+     worker del offscreen. Registro y modelos de `bergamot.s3.amazonaws.com`, verificados con
+     SHA-256 y guardados en IndexedDB (Dexie). Los pares sin modelo directo pivotan por inglés.
+     Cubre en/es/fr/de/it/pt/ru/uk/cs/bg/et (con el inglés como origen o destino).
+- **Decisión anotada:** la Translator API solo **descarga** un paquete nuevo con un gesto del
+  usuario, y el offscreen no lo tiene. Por eso el popup y las opciones descargan el paquete de
+  Chrome ellos mismos al activar "Traducir a…" o pulsar "Descargar ahora". Con el paquete ya
+  disponible, el offscreen traduce sin gesto. Si en este contexto no existe la API o falla, se usa
+  Bergamot (que sí descarga desde el offscreen).
+- **Content script** (`CueTranslator`): las frases se entregan al planificador al momento, con los
+  **mismos tiempos**, `source: 'translated'` y el texto pendiente. Cada segundo se pide la
+  traducción de lo que falte en la ventana de los **próximos 60 s**; cada traducción se aplica en
+  cuanto llega (`Scheduler.patchCues`). Una frase pendiente se espera dentro de su ventana y, si no
+  llega a tiempo, se salta. Si un trabajo se corta, solo se vuelven a pedir las frases que faltaban
+  (3 intentos). En vivo (proveedor DOM), cada lote se entrega ya traducido. Si ningún proveedor
+  traduce el par, se leen las frases originales.
+- **Servicio** (offscreen): primero la caché; después lotes de 16 frases; si un lote falla, se
+  reintenta frase a frase y, si el proveedor no traduce ninguna, pasa al siguiente.
+- **Caché persistente** en Dexie con clave `(videoId, trackId, targetLang, cueId)`; una entrada
+  solo vale si el texto original no cambió. Volver a ver un vídeo no traduce nada de nuevo.
+- **Ajuste:** la frase traducida entra al mismo Scheduler: si no cabe, se aplica la política del
+  prompt 3 (`speedup`, `pause` o `skip`). La voz es la del idioma destino.
+- **UI:** "Traducir a {idioma}" e idioma de destino en el popup (sección Traducción) y en
+  Opciones → Traducción (con el idioma de origen para descargar por adelantado). Estado: listo,
+  hace falta descargar, descargando con barra de progreso (`role="progressbar"`, difundido como
+  `ui/translation-progress`), sin traducción local para el par, o error con "Reintentar".
+- **Manifest:** `host_permissions` para `https://bergamot.s3.amazonaws.com/*` (solo modelos) y CSP
+  con `'wasm-unsafe-eval'` para el WASM. Los archivos del worker se copian a `/bergamot/` en la build.
+- **Pruebas simuladas:** con `{ fakeTranslation: true }` en la clave de depuración, el offscreen
+  traduce como `[es] texto` (lo usan los E2E de `tests/e2e/translation.spec.ts`).
+
+### Prueba manual: traducción sin conexión
+
+1. En Chrome (normal, no headless), abre un vídeo con subtítulos en inglés y, en el popup, activa
+   **Traducir a español**. Espera a que el estado diga _Listo para traducir sin conexión_ (la
+   primera vez muestra el avance de descarga del paquete).
+2. Comprueba que se descargó: `chrome://extensions` → Video Reader → _Inspeccionar vistas:
+   offscreen.html_ → Application → IndexedDB → `video-reader` (`modelFiles` si usó Bergamot; con
+   la Translator API el paquete lo guarda Chrome).
+3. Deja el vídeo cargado y en pausa, y **desconecta la red** (modo avión, o DevTools de la pestaña
+   → Network → _Offline_ y en el offscreen igual).
+4. En Opciones → Traducción cambia el destino a otro idioma ya descargado (o vuelve a uno
+   descargado) y reanuda el vídeo dentro de la parte ya almacenada: la voz lee la traducción.
+   En la consola de la pestaña (nivel _Verbose_) aparece `[Lee YouTube traducción] N frases
+   traducidas`, sin errores de red.
+5. Con un par nunca descargado, sin red, el estado dice _No hay traducción local…_ y se leen las
+   frases originales.
+
+El caso Bergamot sin red está cubierto también por un test unitario (`translation-providers.test.ts`).

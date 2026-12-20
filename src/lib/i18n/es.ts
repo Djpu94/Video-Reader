@@ -130,6 +130,30 @@ export const es = {
   'player.turnOn': 'Activar lectura en voz alta',
   'player.turnOff': 'Desactivar lectura en voz alta',
 
+  // Traducción (prompt 5)
+  'translate.section': 'Traducción',
+  'translate.label': 'Traducir a {lang}',
+  'translate.hint': 'Sin enviar nada a internet: se traduce en tu equipo.',
+  'translate.target': 'Idioma de destino',
+  'translate.source': 'Desde',
+  'translate.noVideo': 'Se aplicará a los vídeos con subtítulos en otro idioma.',
+  'translate.same': 'Los subtítulos ya están en {lang}: no hace falta traducir.',
+  'translate.checking': 'Comprobando la traducción local…',
+  'translate.ready': 'Listo para traducir sin conexión · {provider}',
+  'translate.downloadable': 'Hace falta descargar el paquete {from} → {to} (una sola vez).',
+  'translate.download': 'Descargar ahora',
+  'translate.downloading': 'Descargando el paquete {from} → {to}…',
+  'translate.progressLabel': 'Descarga del paquete {from} → {to}',
+  'translate.unsupported': 'No hay traducción local de {from} a {to}.',
+  'translate.error': 'No se pudo descargar el paquete de idioma.',
+  'translate.retry': 'Reintentar',
+  'translate.provider.chrome-translator': 'Traductor de Chrome',
+  'translate.provider.bergamot': 'Bergamot',
+  'translate.provider.fake': 'simulado',
+  'options.translate': 'Traducción',
+  'options.translate.intro':
+    'Escucha en tu idioma vídeos con subtítulos en otro. Todo ocurre en tu equipo.',
+
   // Unidades
   'unit.times': '{value}×',
   'unit.seconds': '{value} s',

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import type { PlaybackState, SubtitlesState } from '../contracts';
-import { createRouter, sendToTab } from '../messaging/bus';
+import { sendToTab } from '../messaging/bus';
+import { onUiMessage } from './ui-events';
 
 export interface TabState {
   /** undefined mientras se averigua la pestaña. */
@@ -66,23 +67,23 @@ export function useTabState(): TabState & { refresh: () => void } {
   useEffect(() => {
     if (tabId == null) return;
     refresh();
-    return createRouter('ui', {
-      'ui/subtitles-state': ({ tabId: from, state: subtitles }) => {
-        if (from !== tabId) return null;
+    const stops = [
+      onUiMessage('ui/subtitles-state', ({ tabId: from, state: subtitles }) => {
+        if (from !== tabId) return;
         setState((s) => ({ ...s, subtitles }));
         // Vídeo nuevo (navegación dentro de YouTube): título y demás datos al día.
         if (subtitles.videoId && subtitles.videoId !== videoRef.current) refresh();
-        return null;
-      },
-      'ui/playback-state': ({ tabId: from, state: playback }) => {
+      }),
+      onUiMessage('ui/playback-state', ({ tabId: from, state: playback }) => {
         if (from === tabId) setState((s) => ({ ...s, playback }));
-        return null;
-      },
-      'ui/tab-video-changed': ({ tabId: from }) => {
+      }),
+      onUiMessage('ui/tab-video-changed', ({ tabId: from }) => {
         if (from === tabId) refresh();
-        return null;
-      },
-    }).listen();
+      }),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
   }, [tabId, refresh]);
 
   return { tabId, ...state, refresh };

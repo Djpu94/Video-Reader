@@ -3,12 +3,15 @@ import type { SubtitlesState } from '@/lib/contracts';
 import { getDebugFlags } from '@/lib/debug';
 import { createRouter, sendMessage } from '@/lib/messaging/bus';
 import { createIsolatedBridge, createNonce } from '@/lib/messaging/page-bridge';
+import { jobId, runOffscreenJob } from '@/lib/offscreen/client';
 import { PlaybackController } from '@/lib/playback/controller';
 import { playerAdSignal } from '@/lib/playback/media';
-import { getSettings, updateSettings, watchSettings } from '@/lib/settings';
+import { getSettings, type Settings, updateSettings, watchSettings } from '@/lib/settings';
 import { FakeSpeechProvider } from '@/lib/speech/fake-speech';
 import { SwitchableSpeech } from '@/lib/speech/switchable';
 import { SystemSpeechProvider } from '@/lib/speech/system-speech';
+import { CueTranslator } from '@/lib/translation/cue-translator';
+import { TranslateChunkSchema } from '@/lib/translation/protocol';
 import { PlayerButton } from '@/lib/youtube/player-button';
 import { watchVideoId } from '@/lib/youtube/video-id';
 
@@ -46,7 +49,27 @@ export default defineContentScript({
           `[Lee YouTube voz] ${e.type} ${e.cue.id}${e.rate ? ` ×${e.rate.toFixed(2)}` : ''}: ${e.cue.text}`,
         ),
       logger: console,
+      isPending: (cue) => translator.isPending(cue),
     });
+
+    // Traducción local (prompt 5): frases traducidas con los mismos tiempos.
+    const translator = new CueTranslator({
+      output: playback,
+      getTimeMs: () => (findVideo()?.currentTime ?? 0) * 1000,
+      translate: (payload, onChunk, signal) =>
+        runOffscreenJob(
+          { kind: 'translate', id: jobId('tr'), payload },
+          {
+            signal,
+            onChunk: (data) => {
+              const chunk = TranslateChunkSchema.safeParse(data);
+              if (chunk.success) onChunk(chunk.data);
+            },
+          },
+        ),
+      logger: console,
+    });
+    const translateTarget = (s: Settings) => (s.translate.enabled ? s.translate.target : null);
 
     const bridge = createIsolatedBridge(window, createNonce(), (msg) => {
       switch (msg.type) {
@@ -55,11 +78,14 @@ export default defineContentScript({
           break;
         case 'main/subtitles-state':
           subtitles = msg.state;
-          if (msg.state.status !== 'ready') playback.clearCues(msg.state.videoId);
+          if (msg.state.status !== 'ready') {
+            translator.clear();
+            playback.clearCues(msg.state.videoId);
+          }
           sendMessage({ type: 'background/subtitles-state', state: msg.state }).catch(() => {});
           break;
         case 'main/cues':
-          playback.setCues(msg);
+          translator.push(msg);
           break;
       }
     });
@@ -104,12 +130,14 @@ export default defineContentScript({
         : undefined;
 
     const stopSettings = watchSettings((next) => {
+      translator.setTarget(translateTarget(next));
       playback.setSettings(next);
       button?.setEnabled(next.enabled);
     });
     void (async () => {
       if ((await getDebugFlags()).fakeSpeech) speech.use(new FakeSpeechProvider());
       const settings = await getSettings();
+      translator.setTarget(translateTarget(settings));
       playback.setSettings(settings);
       button?.setEnabled(settings.enabled);
       bridge.send({ type: 'isolated/get-cues' }); // por si el MAIN world ya tenía frases
@@ -131,6 +159,7 @@ export default defineContentScript({
       stopSettings();
       stopRouter();
       bridge.dispose();
+      translator.dispose();
       playback.dispose();
       button?.dispose();
     });

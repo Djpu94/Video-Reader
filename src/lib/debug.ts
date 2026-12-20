@@ -6,6 +6,8 @@ export const DEBUG_STORAGE_KEY = 'lee-youtube:debug';
 export interface DebugFlags {
   /** Usa la voz simulada en lugar de speechSynthesis (sin audio, tiempos estimados). */
   fakeSpeech?: boolean;
+  /** Traducción simulada en el offscreen ("[es] texto"), sin modelos ni red. */
+  fakeTranslation?: boolean;
 }
 
 export async function getDebugFlags(): Promise<DebugFlags> {

@@ -1,8 +1,11 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
 import { isCommandName, nextSpeed } from '@/lib/commands';
+import { getDebugFlags } from '@/lib/debug';
 import { formatSpeed, t } from '@/lib/i18n';
 import { createRouter, sendMessage, sendToTab } from '@/lib/messaging/bus';
+import { CLIENT_PORT, type PortLike } from '@/lib/offscreen/jobs';
+import { offscreenCreator, relayJob } from '@/lib/offscreen/relay';
 import { getSettings, migrateSettings, SETTINGS_STORAGE_KEY, updateSettings } from '@/lib/settings';
 
 export default defineBackground({
@@ -36,6 +39,7 @@ export default defineBackground({
         }
         return null;
       },
+      'background/keepalive': () => null,
       'background/ping': () => ({ pong: true, from: 'background' }),
       'background/get-tab-state': async ({ tabId }) => {
         try {
@@ -46,6 +50,16 @@ export default defineBackground({
         }
       },
     }).listen();
+
+    // Trabajos para el documento offscreen (traducción; TTS en el prompt 6), creado bajo demanda.
+    browser.runtime.onConnect.addListener((port) => {
+      if (port.name !== CLIENT_PORT) return;
+      relayJob(port as unknown as PortLike, {
+        ensureOffscreen,
+        connectOffscreen: (name) => browser.runtime.connect({ name }) as unknown as PortLike,
+        logger: console,
+      });
+    });
 
     // Atajos de teclado. El aviso aparece sobre el vídeo de la pestaña (si es YouTube).
     browser.commands.onCommand.addListener((command, tab) => {
@@ -103,3 +117,23 @@ async function runCommand(
     console.debug('[Lee YouTube SW] atajo sin efecto', command, error);
   }
 }
+
+const OFFSCREEN_URL = '/offscreen.html';
+
+/** Crea el documento offscreen si no existe (si Chrome lo cerró, se vuelve a crear). */
+const ensureOffscreen = offscreenCreator({
+  hasDocument: async () => {
+    const contexts = await browser.runtime.getContexts({
+      contextTypes: [browser.runtime.ContextType.OFFSCREEN_DOCUMENT],
+    });
+    return contexts.length > 0;
+  },
+  createDocument: async () => {
+    const fake = (await getDebugFlags()).fakeTranslation;
+    await browser.offscreen.createDocument({
+      url: browser.runtime.getURL(fake ? `${OFFSCREEN_URL}?fake=1` : OFFSCREEN_URL),
+      reasons: [browser.offscreen.Reason.WORKERS],
+      justification: 'Traducción local de subtítulos (Translator API o Bergamot en un worker WASM)',
+    });
+  },
+});

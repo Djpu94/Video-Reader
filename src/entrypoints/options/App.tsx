@@ -7,25 +7,30 @@ import {
   formatPercent,
   formatPitch,
   formatSpeed,
+  languageName,
   type MessageKey,
   t,
 } from '@/lib/i18n';
 import type { FitPolicy, Settings, SettingsPatch } from '@/lib/settings';
-import { Slider, Switch, Toast, useToast } from '@/lib/ui/components';
+import { TARGET_LANGS } from '@/lib/translation/langs';
+import { Select, Slider, Switch, Toast, useToast } from '@/lib/ui/components';
+import { TranslateSection } from '@/lib/ui/translation/TranslateSection';
 import { type SaveState, type UpdateOptions, useSettings } from '@/lib/ui/use-settings';
 import { chooseVoice, chosenVoiceId, favoriteVoiceId, toggleFavorite } from '@/lib/ui/voice/model';
 import { playSample, useVoices } from '@/lib/ui/voice/use-voices';
 import { VoiceList } from '@/lib/ui/voice/VoiceList';
 
-export type Section = 'voz' | 'sync';
+export type Section = 'voz' | 'sync' | 'traduccion';
 const SECTIONS: [Section, MessageKey][] = [
   ['voz', 'options.voice'],
   ['sync', 'options.sync'],
+  ['traduccion', 'options.translate'],
 ];
 const DEBOUNCE = { debounceMs: 300 };
 
 function sectionFromHash(): Section {
-  return location.hash === '#sync' ? 'sync' : 'voz';
+  const id = location.hash.slice(1);
+  return SECTIONS.some(([s]) => s === id) ? (id as Section) : 'voz';
 }
 
 export function OptionsApp() {
@@ -108,8 +113,10 @@ export function OptionsView({
               onUpdate={onUpdate}
               onSample={onSample}
             />
-          ) : (
+          ) : section === 'sync' ? (
             <SyncSection settings={settings} onUpdate={onUpdate} />
+          ) : (
+            <TranslationOptions settings={settings} onUpdate={onUpdate} />
           ))}
       </main>
     </div>
@@ -282,6 +289,28 @@ function SyncSection({ settings, onUpdate }: SectionProps) {
     </section>
   );
 }
+
+function TranslationOptions({ settings, onUpdate }: SectionProps) {
+  const [from, setFrom] = useState('en');
+  return (
+    <section class="opt-section" aria-labelledby="sec-translate">
+      <h2 id="sec-translate">{t('options.translate')}</h2>
+      <p class="opt-intro">{t('options.translate.intro')}</p>
+      <div class="vr-card opt-card">
+        <Select
+          label={t('translate.source')}
+          value={from}
+          options={TARGET_LANGS.map((l) => ({ value: l, label: cap(languageName(l)) }))}
+          onChange={setFrom}
+          testId="translate-source"
+        />
+        <TranslateSection settings={settings} update={(patch) => onUpdate(patch)} from={from} />
+      </div>
+    </section>
+  );
+}
+
+const cap = (s: string) => s.replace(/^./, (c) => c.toLocaleUpperCase('es'));
 
 interface Shortcut {
   name: string;

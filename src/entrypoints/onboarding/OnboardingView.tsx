@@ -1,14 +1,14 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useId, useRef } from 'preact/hooks';
 import type { Voice } from '@/lib/contracts';
 import { formatSpeed, languageName, t } from '@/lib/i18n';
 import { type Settings, type SettingsPatch, USER_RANGES } from '@/lib/settings/schema';
-import { Select, Slider } from '@/lib/ui/components';
+import { Icon, Isotype, Slider } from '@/lib/ui/components';
 import { sliderHandlers, type UpdateOptions } from '@/lib/ui/use-settings';
-import { chooseVoice, chosenVoiceId, voicesFor } from '@/lib/ui/voice/model';
+import { chooseVoice, chosenVoiceId, voiceLanguage, voicesFor } from '@/lib/ui/voice/model';
 
 /*
- * Bienvenida de 3 pasos (prompt 9): qué hace, voz y velocidad, probar. Se puede saltar en
- * cualquier momento. Vista pura: el contenedor guarda, suena y abre pestañas.
+ * Bienvenida de 3 pasos: qué hace, voz y velocidad, todo listo. Se puede saltar en cualquier
+ * momento. Vista pura: el contenedor guarda, suena y abre pestañas.
  */
 
 export const ONBOARDING_STEPS = ['what', 'voice', 'try'] as const;
@@ -20,6 +20,9 @@ const TITLES = {
   try: 'onboarding.try.title',
 } as const;
 
+/** Atajo para encender y apagar la lectura (el sugerido en el manifest). */
+const TOGGLE_KEYS = ['Alt', 'Shift', 'L'] as const;
+
 export interface OnboardingViewProps {
   step: OnboardingStep;
   settings: Settings | null;
@@ -28,7 +31,8 @@ export interface OnboardingViewProps {
   lang: string;
   onStep: (step: OnboardingStep) => void;
   onUpdate: (patch: SettingsPatch, opts?: UpdateOptions) => void;
-  onSample: () => void;
+  /** Muestra de una voz; sin id, la automática. */
+  onSample: (voiceId: string | undefined) => void;
   onOpenYouTube: () => void;
   /** Saltar o terminar: cierra la bienvenida. */
   onFinish: () => void;
@@ -55,52 +59,78 @@ export function OnboardingView(props: OnboardingViewProps) {
 
   return (
     <main class="ob">
-      <header class="ob-header">
-        <p class="ob-brand">{t('app.name')}</p>
-        <button type="button" class="vr-link-btn" onClick={props.onFinish}>
-          {t('onboarding.skip')}
-        </button>
-      </header>
+      <section class="ob-card" aria-labelledby="ob-title" data-step={props.step}>
+        <header class="ob-top">
+          {index > 0 ? (
+            <button type="button" class="vr-link-btn" onClick={() => go(-1)}>
+              {t('onboarding.back')}
+            </button>
+          ) : (
+            <p class="ob-count">
+              {t('onboarding.step', { current: index + 1, total: ONBOARDING_STEPS.length })}
+            </p>
+          )}
+          <nav aria-label={t('onboarding.steps')}>
+            <ol class="ob-steps">
+              {ONBOARDING_STEPS.map((step, i) => (
+                <li
+                  key={step}
+                  aria-current={step === props.step ? 'step' : undefined}
+                  data-done={i <= index}
+                >
+                  <span class="vr-visually-hidden">
+                    {t('onboarding.step', { current: i + 1, total: ONBOARDING_STEPS.length })}
+                    {': '}
+                    {t(TITLES[step])}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          {isLast ? (
+            <span />
+          ) : (
+            <button type="button" class="vr-link-btn" onClick={props.onFinish}>
+              {t('onboarding.skip')}
+            </button>
+          )}
+        </header>
 
-      <nav aria-label={t('onboarding.steps')}>
-        <ol class="ob-steps">
-          {ONBOARDING_STEPS.map((step, i) => (
-            <li key={step} aria-current={step === props.step ? 'step' : undefined}>
-              <span class="ob-step-num" aria-hidden="true">
-                {i + 1}
-              </span>
-              {t(TITLES[step])}
-            </li>
-          ))}
-        </ol>
-      </nav>
+        <div class="ob-body">
+          {props.step === 'what' && <Isotype size={72} />}
+          {props.step === 'try' && <PlayerPreview />}
+          <h1 id="ob-title" ref={heading} tabIndex={-1}>
+            <span class="ob-num" aria-hidden="true">
+              {index + 1}
+            </span>
+            {t(TITLES[props.step])}
+          </h1>
+          <StepBody {...props} />
+        </div>
 
-      <section class="vr-card ob-card" aria-labelledby="ob-title">
-        <p class="vr-hint">
-          {t('onboarding.step', { current: index + 1, total: ONBOARDING_STEPS.length })}
-        </p>
-        <h1 id="ob-title" ref={heading} tabIndex={-1}>
-          {t(TITLES[props.step])}
-        </h1>
-        <StepBody {...props} />
+        <footer class="ob-footer">
+          {props.step === 'what' && (
+            <button type="button" class="vr-btn vr-btn-primary" onClick={() => go(1)}>
+              {t('onboarding.start')}
+            </button>
+          )}
+          {props.step === 'voice' && (
+            <button type="button" class="vr-btn vr-btn-primary" onClick={() => go(1)}>
+              {t('onboarding.next')}
+            </button>
+          )}
+          {isLast && (
+            <>
+              <button type="button" class="vr-btn vr-btn-primary" onClick={props.onOpenYouTube}>
+                {t('onboarding.try.open')}
+              </button>
+              <button type="button" class="vr-link-btn ob-later" onClick={props.onFinish}>
+                {t('onboarding.finish')}
+              </button>
+            </>
+          )}
+        </footer>
       </section>
-
-      <footer class="ob-footer">
-        {index > 0 ? (
-          <button type="button" class="vr-btn vr-btn-soft" onClick={() => go(-1)}>
-            {t('onboarding.back')}
-          </button>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          class="vr-btn vr-btn-primary"
-          onClick={() => (isLast ? props.onFinish() : go(1))}
-        >
-          {isLast ? t('onboarding.finish') : t('onboarding.next')}
-        </button>
-      </footer>
     </main>
   );
 }
@@ -108,54 +138,82 @@ export function OnboardingView(props: OnboardingViewProps) {
 function StepBody(props: OnboardingViewProps) {
   switch (props.step) {
     case 'what':
-      return (
-        <>
-          <p>{t('onboarding.what.body')}</p>
-          <ul class="ob-points">
-            <li>{t('onboarding.what.point1')}</li>
-            <li>{t('onboarding.what.point2')}</li>
-          </ul>
-        </>
-      );
+      return <p class="ob-text">{t('onboarding.what.body')}</p>;
     case 'voice':
       return <VoiceStep {...props} />;
     case 'try':
       return (
-        <>
-          <p>{t('onboarding.try.body')}</p>
-          <div class="ob-actions">
-            <button type="button" class="vr-btn vr-btn-soft" onClick={props.onSample}>
-              {t('onboarding.try.listen')}
-            </button>
-            <button type="button" class="vr-btn vr-btn-primary" onClick={props.onOpenYouTube}>
-              {t('onboarding.try.open')}
-            </button>
-          </div>
-        </>
+        <p class="ob-text">
+          {t('onboarding.try.body')}{' '}
+          <span class="ob-keys">
+            {TOGGLE_KEYS.map((key, i) => (
+              <span key={key}>
+                {i > 0 && ' + '}
+                <kbd>{key}</kbd>
+              </span>
+            ))}
+            .
+          </span>
+        </p>
       );
   }
 }
 
+/** El reproductor con el botón de Vozía junto a CC: dónde encontrarlo. */
+function PlayerPreview() {
+  return (
+    <div class="ob-player" aria-hidden="true">
+      <span class="ob-player-btn">
+        <Icon name="logo" size={20} />
+      </span>
+    </div>
+  );
+}
+
 function VoiceStep({ settings, voices, lang, onUpdate, onSample }: OnboardingViewProps) {
+  const id = useId();
   if (!settings) return null;
   const installed = voicesFor(voices ?? [], lang).filter((voice) => voice.installed);
-  const options = [
-    { value: '', label: t('onboarding.voice.auto') },
-    ...installed.map((voice) => ({ value: voice.id, label: voice.name })),
+  const chosen = chosenVoiceId(settings, lang) ?? '';
+  const choose = (voiceId: string) => {
+    if (voiceId) onUpdate(chooseVoice(settings, lang, voiceId));
+    else onUpdate({ voiceByLang: withoutLang(settings.voiceByLang, lang) });
+  };
+  const rows = [
+    { id: '', name: t('onboarding.voice.auto'), detail: t('onboarding.voice.autoDetail') },
+    ...installed.map((voice) => ({ id: voice.id, name: voice.name, detail: voiceLanguage(voice) })),
   ];
   return (
     <>
-      <p>{t('onboarding.voice.body')}</p>
-      <Select
-        label={t('onboarding.voice.label', { lang: languageName(lang) })}
-        value={chosenVoiceId(settings, lang) ?? ''}
-        options={options}
-        disabled={voices === null}
-        onChange={(id) => {
-          if (id) onUpdate(chooseVoice(settings, lang, id));
-          else onUpdate({ voiceByLang: withoutLang(settings.voiceByLang, lang) });
-        }}
-      />
+      <fieldset class="ob-voices">
+        <legend class="vr-visually-hidden">
+          {t('onboarding.voice.label', { lang: languageName(lang) })}
+        </legend>
+        {rows.map((row, i) => (
+          <div key={row.id || 'auto'} class="ob-voice" data-selected={row.id === chosen}>
+            <input
+              id={`${id}-${i}`}
+              type="radio"
+              name={`${id}-voice`}
+              checked={row.id === chosen}
+              disabled={voices === null}
+              onChange={() => choose(row.id)}
+            />
+            <label for={`${id}-${i}`}>
+              <span class="ob-voice-name">{row.name}</span>
+              <span class="vr-hint">{row.detail}</span>
+            </label>
+            <button
+              type="button"
+              class="vr-icon-btn ob-voice-play"
+              aria-label={t('voice.listenLabel', { name: row.name })}
+              onClick={() => onSample(row.id || undefined)}
+            >
+              <Icon name="play" size={14} />
+            </button>
+          </div>
+        ))}
+      </fieldset>
       <Slider
         label={t('speed.label')}
         value={settings.speed}
@@ -163,9 +221,7 @@ function VoiceStep({ settings, voices, lang, onUpdate, onSample }: OnboardingVie
         format={formatSpeed}
         {...sliderHandlers('speed', onUpdate)}
       />
-      <button type="button" class="vr-btn vr-btn-soft vr-btn-sm ob-sample" onClick={onSample}>
-        {t('onboarding.try.listen')}
-      </button>
+      <p class="vr-hint">{t('onboarding.voice.body')}</p>
     </>
   );
 }

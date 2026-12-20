@@ -1,4 +1,5 @@
 export { Chip } from './Chip';
+export { Icon, type IconName, Isotype } from './Icon';
 export { Modal } from './Modal';
 export { Notice } from './Notice';
 export { ProgressBar } from './ProgressBar';

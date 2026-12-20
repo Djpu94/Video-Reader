@@ -30,7 +30,7 @@ describe('deriveStatus', () => {
   });
 
   it.each([
-    ['reading', 'Leyendo ahora…', 'active', undefined],
+    ['reading', 'Leyendo', 'active', undefined],
     ['paused', 'En pausa', 'neutral', 'quiet'],
     ['ad', 'Anuncio', 'neutral', 'info'],
     ['idle', 'Listo', 'neutral', 'quiet'],

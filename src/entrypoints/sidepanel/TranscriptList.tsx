@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { SpeechWord, TranscriptLine } from '@/lib/contracts';
 import { t } from '@/lib/i18n';
+import { Icon } from '@/lib/ui/components/Icon';
 import { useVirtualList } from '@/lib/ui/virtual-list';
 import {
   formatTimestamp,
@@ -149,9 +150,10 @@ export function TranscriptList(props: TranscriptListProps) {
       {!following && currentIndex >= 0 && !list.isVisible(currentIndex) && (
         <button
           type="button"
-          class="vr-btn vr-btn-primary vr-btn-sm tp-back"
+          class="vr-btn vr-btn-primary tp-back"
           onClick={() => onFollowingChange(true)}
         >
+          <Icon name="arrowDown" size={16} />
           {t('panel.backToCurrent')}
         </button>
       )}

@@ -1,5 +1,5 @@
 import { useId } from 'preact/hooks';
-import { t } from '../../i18n';
+import { Icon } from './Icon';
 
 export interface SwitchProps {
   checked: boolean;
@@ -7,7 +7,7 @@ export interface SwitchProps {
   label: string;
   description?: string;
   disabled?: boolean;
-  /** `lg`: el interruptor principal (64×36, con Sí/No en la bola). */
+  /** `lg`: el interruptor principal (etiqueta más grande). */
   size?: 'md' | 'lg';
   testId?: string;
 }
@@ -47,8 +47,9 @@ export function Switch({
         data-testid={testId}
         onClick={() => onChange(!checked)}
       >
+        {/* Encendido lleva una marca: el estado no depende solo del color. */}
         <span class="vr-switch-knob" aria-hidden="true">
-          {size === 'lg' ? (checked ? t('switch.yes') : t('switch.no')) : null}
+          {checked && <Icon name="check" size={16} />}
         </span>
       </button>
     </div>

@@ -1,6 +1,6 @@
 # Política de privacidad · Privacy policy
 
-**Lee YouTube** · versión 1.0.0 · última actualización: 20 de diciembre de 2026
+**Vozía** (antes «Lee YouTube») · versión 1.0.0 · última actualización: 20 de diciembre de 2026
 
 [Español](#español) · [English](#english)
 
@@ -10,7 +10,7 @@
 
 ### En resumen
 
-Cero telemetría. Lee YouTube no recoge, no envía y no vende ningún dato tuyo. No tiene servidor
+Cero telemetría. Vozía no recoge, no envía y no vende ningún dato tuyo. No tiene servidor
 propio, ni cuentas, ni analítica, ni publicidad.
 
 ### Qué datos maneja y dónde se quedan
@@ -71,7 +71,7 @@ Abre una incidencia en el repositorio del proyecto: <https://github.com/Djpu94/V
 
 ### Summary
 
-Zero telemetry. Lee YouTube does not collect, send or sell any of your data. It has no server of
+Zero telemetry. Vozía does not collect, send or sell any of your data. It has no server of
 its own, no accounts, no analytics and no ads.
 
 ### What data it handles and where it stays

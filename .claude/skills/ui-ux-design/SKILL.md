@@ -16,15 +16,27 @@ description: UI/UX de Lee YouTube — tokens de diseño (claro/oscuro), accesibi
 
 | Rol | Claro | Oscuro |
 |---|---|---|
-| Fondo / superficie | `--vr-bg` #fffcf7 / `--vr-surface` #ffffff | #1c1814 / #26201b |
-| Texto / secundario | `--vr-text` #2b231d / `--vr-muted` #6e6157 | #f4ece3 / #c2b4a6 |
-| Acento (texto) / relleno | `--vr-accent` #a8401f / `--vr-accent-fill` #b4482a | #f09a78 / #f09a78 |
-| OK · neutro · info · peligro | `--vr-ok-*` · `--vr-neutral-*` · `--vr-chip-*` · `--vr-danger-*` | (pares propios) |
-| Foco | `--vr-focus` #c2532f | — |
-| Radios | `--vr-radius-sm` 8 · `--vr-radius` 12 · `--vr-radius-lg` 16 px | — |
-| Tipografía | `--vr-font` Figtree (UI) · `--vr-font-display` Fraunces (títulos) | — |
+Sistema de diseño **Vozía** (primario teal, acento coral; sigue el tema del sistema).
 
-Escala de texto usada: 13 / 14 (base) / 16 / 20 px. Rejilla de espaciado en múltiplos de 4.
+| Rol | Claro | Oscuro |
+|---|---|---|
+| Fondo / superficie / superficie 2 | `--vr-bg` #F7F8FA / `--vr-surface` #FFF / `--vr-surface-soft` #F1F3F6 | #0F1216 / #171B21 / #1F242B |
+| Texto / secundario | `--vr-text` #1B1F24 / `--vr-muted` #5B6470 | #E8EAED / #A3ACB8 |
+| Primario texto / relleno / fondo suave | `--vr-accent` #0B6665 / `--vr-accent-fill` #0E7C7B / `--vr-accent-soft` #E3F2F1 | #5CC9C7 / #3DB5B3 (texto #0F1216) / #12302F |
+| Acento cálido (favoritas) | `--vr-warm` · `--vr-warm-soft` · `--vr-warm-text` | (pares propios) |
+| OK · aviso · neutro · info · peligro | `--vr-ok-*` · `--vr-warn-*` · `--vr-neutral-*` · `--vr-chip-*` · `--vr-danger-*` | (pares propios) |
+| Bordes | `--vr-border` #E3E6EB · `--vr-border-strong` #CDD2D9 · `--vr-control` #8A939F (3:1, campos e interruptor apagado) | #2A3038 · #3A414B · #6B7480 |
+| Foco | `--vr-focus` = primario, contorno 3 px + 2 px de separación | — |
+| Radios | `--vr-radius-sm` 10 · `--vr-radius` 14 · `--vr-radius-lg` 18 · píldoras 999 px | — |
+| Tipografía | `--vr-font` Inter (variable, empaquetada en `src/lib/ui/fonts`, OFL) | — |
+
+Escala de texto: 11 (rótulo `.vr-cap`, mayúsculas) / 12 (ayudas) / 14 (base) / 16 / 20 / 28 px
+(títulos 600). Rejilla de 8 px. Botones 44 px (36 px `vr-btn-sm`), botón de icono 40 px,
+interruptor 52×32 con marca ✓ al encenderse. Iconos de trazo 1,5 px: `Icon` / `Isotype` en
+`src/lib/ui/components/Icon.tsx`.
+
+**Ojo:** Chrome aplica a las páginas de extensión `body { font: 75% "Segoe UI" }`; la fuente y el
+tamaño base se fijan en `body` (base.css), no solo en `:root`.
 
 ### Reglas de tokens
 - **Sin hex ni rgb crudos en componentes**: siempre `var(--vr-*)`. Un color nuevo ⇒ token nuevo en

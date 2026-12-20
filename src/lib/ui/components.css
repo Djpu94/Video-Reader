@@ -1,26 +1,47 @@
-/* Componentes compartidos de ui/ (interruptor, barra, selector, chip, pastilla, aviso, toast). */
+/* Componentes compartidos de ui/ con el sistema de Vozía (rejilla de 8 px, objetivos de 44 px). */
+
+.vr-icon {
+  flex: none;
+  display: block;
+}
+.vr-isotype {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  background: var(--vr-accent-fill);
+  color: var(--vr-on-accent);
+}
 
 /* ------------------------------- Tarjeta ------------------------------- */
 .vr-card {
   background: var(--vr-surface);
   border: 1px solid var(--vr-border);
   border-radius: var(--vr-radius);
-  padding: 12px 14px;
+  padding: 16px;
 }
 
 /* ------------------------------ Botones ------------------------------- */
 .vr-btn {
   font: inherit;
+  font-size: 14px;
   font-weight: 600;
-  border-radius: 999px;
-  padding: 6px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: var(--vr-radius-sm);
   border: 1px solid transparent;
   cursor: pointer;
-  min-height: 32px;
+  text-align: center;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
 }
 .vr-btn:disabled {
   cursor: default;
-  opacity: 0.7;
+  opacity: 0.6;
 }
 .vr-btn-primary {
   background: var(--vr-accent-fill);
@@ -29,15 +50,27 @@
 .vr-btn-primary:hover:not(:disabled) {
   background: var(--vr-accent-fill-hover);
 }
+/* Secundario: superficie con borde. */
 .vr-btn-soft {
-  background: var(--vr-accent-soft);
-  color: var(--vr-accent);
-  border-color: var(--vr-accent-border);
+  background: var(--vr-surface);
+  color: var(--vr-text);
+  border-color: var(--vr-border-strong);
+}
+.vr-btn-soft:hover:not(:disabled) {
+  background: var(--vr-surface-soft);
+  border-color: var(--vr-control);
+}
+.vr-btn-danger {
+  background: var(--vr-danger-fill);
+  color: var(--vr-on-accent);
 }
 .vr-btn-sm {
-  padding: 3px 10px;
-  min-height: 28px;
+  min-height: 36px;
+  padding: 0 12px;
   font-size: 13px;
+}
+.vr-btn-block {
+  width: 100%;
 }
 .vr-link-btn {
   font: inherit;
@@ -45,28 +78,41 @@
   color: var(--vr-accent);
   background: none;
   border: none;
-  padding: 2px 4px;
+  padding: 4px 2px;
+  border-radius: 6px;
   cursor: pointer;
   text-decoration: underline;
-  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.vr-link-btn:hover {
+  text-decoration-thickness: 2px;
 }
 .vr-icon-btn {
   font: inherit;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1;
-  width: 32px;
-  height: 32px;
-  border-radius: 999px;
-  border: none;
-  background: none;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--vr-radius-sm);
+  border: 1px solid var(--vr-border);
+  background: var(--vr-surface);
   color: var(--vr-text);
   cursor: pointer;
 }
 .vr-icon-btn:hover {
   background: var(--vr-surface-soft);
+  border-color: var(--vr-border-strong);
+}
+.vr-play-btn {
+  color: var(--vr-accent);
 }
 .vr-star[aria-pressed="true"] {
-  color: var(--vr-accent);
+  color: var(--vr-warm);
 }
 
 /* ----------------------------- Interruptor ---------------------------- */
@@ -94,8 +140,8 @@
   font-size: 13px;
 }
 .vr-switch {
-  --w: 44px;
-  --h: 26px;
+  --w: 52px;
+  --h: 32px;
   position: relative;
   flex: none;
   width: var(--w);
@@ -106,10 +152,6 @@
   cursor: pointer;
   background: var(--vr-switch-off);
   transition: background 0.15s;
-}
-.vr-switch-lg .vr-switch {
-  --w: 64px;
-  --h: 36px;
 }
 .vr-switch[aria-checked="true"] {
   background: var(--vr-accent-fill);
@@ -127,8 +169,6 @@
   border-radius: 999px;
   background: var(--vr-knob);
   color: var(--vr-knob-text);
-  font-size: 11px;
-  font-weight: 700;
   display: grid;
   place-items: center;
   transition: transform 0.15s;
@@ -142,7 +182,7 @@
 .vr-slider {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 .vr-slider-head {
   display: flex;
@@ -152,13 +192,14 @@
 }
 .vr-slider-value {
   font-variant-numeric: tabular-nums;
+  font-weight: 700;
   color: var(--vr-accent);
 }
 .vr-slider input[type="range"] {
   --vr-fill: 50%;
   appearance: none;
   width: 100%;
-  height: 24px;
+  height: 28px;
   margin: 0;
   background: transparent;
   cursor: pointer;
@@ -169,7 +210,7 @@
   background: linear-gradient(
     to right,
     var(--vr-accent-fill) var(--vr-fill),
-    var(--vr-border) var(--vr-fill)
+    var(--vr-border-strong) var(--vr-fill)
   );
 }
 .vr-slider input[type="range"]::-webkit-slider-thumb {
@@ -178,9 +219,15 @@
   height: 20px;
   margin-top: -7px;
   border-radius: 999px;
-  background: var(--vr-knob);
-  border: 2px solid var(--vr-accent-fill);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
+  background: var(--vr-accent-fill);
+  border: 3px solid var(--vr-surface);
+  box-shadow:
+    0 0 0 1px var(--vr-accent-fill),
+    0 1px 3px rgb(0 0 0 / 0.25);
+}
+.vr-slider input[type="range"]:disabled {
+  cursor: default;
+  opacity: 0.6;
 }
 .vr-ticks {
   position: relative;
@@ -188,20 +235,12 @@
   margin: 0 10px;
   font-size: 11px;
   color: var(--vr-muted);
+  font-variant-numeric: tabular-nums;
 }
 .vr-ticks span {
   position: absolute;
   transform: translateX(-50%);
   white-space: nowrap;
-}
-.vr-ticks span::before {
-  content: "";
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  width: 1px;
-  height: 4px;
-  background: var(--vr-border-strong);
 }
 .vr-hint {
   color: var(--vr-muted);
@@ -212,7 +251,7 @@
 .vr-select {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 .vr-select label {
   font-weight: 600;
@@ -222,19 +261,26 @@
   align-items: center;
   gap: 8px;
 }
-.vr-select select {
+.vr-select select,
+.vr-field {
   flex: 1;
   min-width: 0;
+  box-sizing: border-box;
   font: inherit;
   color: var(--vr-text);
   background: var(--vr-surface);
-  border: 1px solid var(--vr-border-strong);
+  border: 1px solid var(--vr-control);
   border-radius: var(--vr-radius-sm);
-  padding: 6px 8px;
-  min-height: 34px;
+  padding: 0 12px;
+  min-height: 44px;
+}
+.vr-select select:focus-visible,
+.vr-field:focus-visible {
+  border-color: var(--vr-accent-fill);
 }
 .vr-select select:disabled {
   opacity: 1;
+  color: var(--vr-muted);
   background: var(--vr-surface-soft);
 }
 
@@ -242,11 +288,14 @@
 .vr-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 10px;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 8px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
+  vertical-align: middle;
 }
 .vr-chip-info {
   background: var(--vr-chip-bg);
@@ -266,7 +315,9 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  min-height: 28px;
+  box-sizing: border-box;
+  padding: 0 10px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 600;
@@ -298,8 +349,8 @@
 .vr-pill-off .vr-pill-dot {
   background: transparent;
   border: 2px solid var(--vr-neutral-dot);
-  width: 6px;
-  height: 6px;
+  width: 4px;
+  height: 4px;
 }
 @keyframes vr-pulse {
   50% {
@@ -313,48 +364,77 @@
   }
   .vr-switch,
   .vr-switch-knob,
-  .vr-toast {
+  .vr-toast,
+  .vr-btn {
     transition: none;
   }
 }
 
-/* -------------------------------- Aviso ------------------------------- */
+/* ------------------------- Aviso / estado vacío ------------------------ */
 .vr-notice {
   border-radius: var(--vr-radius);
-  padding: 10px 14px;
+  padding: 20px 16px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  align-items: flex-start;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+}
+.vr-notice-badge {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--vr-radius);
+  margin-bottom: 8px;
+  background: var(--vr-surface-soft);
+  color: var(--vr-muted);
 }
 .vr-notice-title {
   font-weight: 600;
+  font-size: 16px;
 }
 .vr-notice-body {
   font-size: 13px;
+  color: var(--vr-muted);
+  max-width: 34ch;
 }
 .vr-notice-quiet {
-  padding: 2px 4px;
+  padding: 0 2px;
   color: var(--vr-muted);
   font-size: 13px;
+  align-items: flex-start;
+  text-align: left;
 }
 .vr-notice-quiet .vr-notice-title {
   font-weight: 400;
+  font-size: 13px;
 }
 .vr-notice-info {
-  background: var(--vr-surface-soft);
+  background: var(--vr-surface);
   border: 1px solid var(--vr-border);
 }
-.vr-notice-info .vr-notice-body {
-  color: var(--vr-muted);
-}
 .vr-notice-error {
-  background: var(--vr-danger-bg);
-  color: var(--vr-danger-text);
+  background: var(--vr-surface);
   border: 1px solid var(--vr-danger-border);
 }
-.vr-notice-error .vr-btn {
-  margin-top: 6px;
+.vr-notice-error .vr-notice-badge {
+  background: var(--vr-danger-bg);
+  color: var(--vr-danger-text);
+}
+.vr-notice-badge[data-icon="ad"] {
+  background: var(--vr-warn-bg);
+  color: var(--vr-warn-text);
+}
+.vr-notice .vr-btn {
+  margin-top: 10px;
+  align-self: stretch;
+}
+/* Aviso de una línea con acción (p. ej. recordar el perfil del canal). */
+.vr-notice.popup-profile-offer {
+  flex-direction: row;
+  text-align: left;
+  padding: 12px 14px;
 }
 
 /* -------------------------------- Toast ------------------------------- */
@@ -364,10 +444,10 @@
   bottom: 16px;
   transform: translate(-50%, 8px);
   max-width: calc(100% - 32px);
-  padding: 8px 14px;
+  padding: 10px 16px;
   border-radius: var(--vr-radius-sm);
   background: var(--vr-text);
-  color: var(--vr-bg);
+  color: var(--vr-surface);
   font-weight: 600;
   box-shadow: var(--vr-shadow);
   opacity: 0;
@@ -384,7 +464,8 @@
   transform: translate(-50%, 0);
 }
 .vr-toast-error {
-  background: var(--vr-danger-text);
+  background: var(--vr-danger-fill);
+  color: var(--vr-on-accent);
 }
 
 /* ----------------------------- Disclosure ----------------------------- */
@@ -393,77 +474,96 @@
   font-weight: 600;
   color: var(--vr-text);
   width: 100%;
+  min-height: 44px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   background: none;
   border: none;
-  padding: 8px 0;
+  padding: 0;
   cursor: pointer;
   text-align: left;
 }
+/* Un "+" que pasa a "−" al abrir. */
 .vr-disclosure-icon {
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg);
+  position: relative;
+  width: 14px;
+  height: 14px;
   margin-right: 4px;
+  color: var(--vr-muted);
 }
-.vr-disclosure[aria-expanded="true"] .vr-disclosure-icon {
-  transform: rotate(225deg);
+.vr-disclosure-icon::before,
+.vr-disclosure-icon::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+.vr-disclosure-icon::after {
+  transform: rotate(90deg);
+}
+.vr-disclosure[aria-expanded="true"] .vr-disclosure-icon::after {
+  display: none;
 }
 
 /* -------------------------------- Modal ------------------------------- */
 .vr-modal {
-  border: none;
+  border: 1px solid var(--vr-border);
   border-radius: var(--vr-radius-lg);
   padding: 0;
-  width: min(420px, calc(100vw - 24px));
+  width: min(460px, calc(100vw - 24px));
   max-height: calc(100vh - 24px);
-  background: var(--vr-bg);
+  background: var(--vr-surface);
   color: var(--vr-text);
   box-shadow: var(--vr-shadow);
 }
 .vr-modal::backdrop {
-  background: rgb(43 35 29 / 0.45);
+  background: var(--vr-backdrop);
 }
 .vr-modal-body {
-  padding: 14px 16px 16px;
+  padding: 20px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
 .vr-modal-head {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 12px;
 }
 .vr-modal-head h2 {
-  font-family: var(--vr-font-display);
-  font-size: 18px;
+  font-size: 20px;
+}
+.vr-modal-sub {
+  margin-top: 2px;
+  color: var(--vr-muted);
+  font-size: 13px;
 }
 
 /* -------------------------------- Voces ------------------------------- */
 .vr-voice-card {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   background: var(--vr-surface);
   border: 1px solid var(--vr-border);
   border-radius: var(--vr-radius);
-  padding: 10px 12px;
+  padding: 12px;
 }
 .vr-avatar {
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   display: grid;
   place-items: center;
   background: var(--vr-accent-soft);
   color: var(--vr-accent);
-  font-family: var(--vr-font-display);
   font-weight: 700;
   font-size: 16px;
 }
@@ -482,7 +582,7 @@
 .vr-fav-badge {
   margin-left: 6px;
   font-size: 12px;
-  color: var(--vr-accent);
+  color: var(--vr-warm-text);
   white-space: nowrap;
 }
 .vr-voice-detail {
@@ -507,36 +607,38 @@
 .vr-voice-fieldset legend {
   font-weight: 600;
   padding: 0;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 .vr-voice-list {
   list-style: none;
   margin: 0;
-  padding: 0;
+  padding: 2px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-height: 320px;
+  gap: 8px;
+  max-height: 340px;
   overflow-y: auto;
 }
 .vr-voice-item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 6px 8px;
+  padding: 10px 12px;
   border: 1px solid var(--vr-border);
   border-radius: var(--vr-radius-sm);
   background: var(--vr-surface);
 }
 .vr-voice-item[data-selected="true"] {
-  border-color: var(--vr-accent-border);
+  border: 2px solid var(--vr-accent-border);
+  padding: 9px 11px;
   background: var(--vr-accent-soft);
 }
 .vr-voice-item input[type="radio"] {
   accent-color: var(--vr-accent-fill);
-  width: 18px;
-  height: 18px;
-  margin: 0;
+  width: 20px;
+  height: 20px;
+  margin: 0 4px 0 0;
   flex: none;
 }
 .vr-voice-item label {
@@ -544,13 +646,11 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
+  gap: 2px;
   cursor: pointer;
 }
 .vr-voice-item input[type="radio"]:disabled + label {
   cursor: default;
-}
-.vr-voice-item {
-  flex-wrap: wrap;
 }
 .vr-voice-download {
   display: flex;
@@ -561,6 +661,16 @@
 }
 .vr-voice-error {
   color: var(--vr-danger-text);
+  font-size: 12px;
+}
+.vr-voice-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--vr-radius-sm);
+  background: var(--vr-surface-soft);
+  color: var(--vr-muted);
   font-size: 12px;
 }
 
@@ -590,12 +700,13 @@
   width: 100%;
   height: 8px;
   border-radius: 999px;
-  background: var(--vr-border);
+  background: var(--vr-accent-soft);
   overflow: hidden;
 }
 .vr-progress span {
   display: block;
   height: 100%;
+  border-radius: 999px;
   background: var(--vr-accent-fill);
   transition: width 0.2s;
 }

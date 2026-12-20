@@ -46,51 +46,55 @@ export function VoiceSection({ settings, voices, neural, onUpdate, onSample }: P
 
       <div class="vr-card opt-card">
         <h3>{t('options.reading')}</h3>
-        <Slider
-          label={t('speed.label')}
-          value={settings.speed}
-          {...USER_RANGES.speed}
-          format={formatSpeed}
-          {...sliderHandlers('speed', onUpdate)}
-        />
-        <Slider
-          label={t('pitch.label')}
-          value={settings.pitch}
-          {...USER_RANGES.pitch}
-          format={formatPitch}
-          {...sliderHandlers('pitch', onUpdate)}
-        />
-        <Slider
-          label={t('volume.label')}
-          value={settings.volume}
-          {...USER_RANGES.volume}
-          format={formatPercent}
-          {...sliderHandlers('volume', onUpdate)}
-        />
-        <Switch
-          label={t('ducking.label')}
-          description={t('ducking.hint')}
-          checked={settings.ducking}
-          onChange={(ducking) => onUpdate({ ducking })}
-        />
-        <Switch
-          label={t('dubbing.label')}
-          description={t('dubbing.hint')}
-          checked={settings.dubbing}
-          onChange={(dubbing) => onUpdate({ dubbing })}
-        />
-        <Switch
-          label={t('ccOnly.label')}
-          description={t('ccOnly.hint')}
-          checked={settings.ccOnly}
-          onChange={(ccOnly) => onUpdate({ ccOnly })}
-        />
-        <Switch
-          label={t('audioOnly.label')}
-          description={t('audioOnly.hint')}
-          checked={settings.audioOnly}
-          onChange={(audioOnly) => onUpdate({ audioOnly })}
-        />
+        <div class="opt-grid">
+          <Slider
+            label={t('speed.label')}
+            value={settings.speed}
+            {...USER_RANGES.speed}
+            format={formatSpeed}
+            {...sliderHandlers('speed', onUpdate)}
+          />
+          <Slider
+            label={t('pitch.label')}
+            value={settings.pitch}
+            {...USER_RANGES.pitch}
+            format={formatPitch}
+            {...sliderHandlers('pitch', onUpdate)}
+          />
+          <Slider
+            label={t('volume.label')}
+            value={settings.volume}
+            {...USER_RANGES.volume}
+            format={formatPercent}
+            {...sliderHandlers('volume', onUpdate)}
+          />
+        </div>
+        <div class="opt-tiles">
+          <Switch
+            label={t('ducking.label')}
+            description={t('ducking.hint')}
+            checked={settings.ducking}
+            onChange={(ducking) => onUpdate({ ducking })}
+          />
+          <Switch
+            label={t('dubbing.label')}
+            description={t('dubbing.hint')}
+            checked={settings.dubbing}
+            onChange={(dubbing) => onUpdate({ dubbing })}
+          />
+          <Switch
+            label={t('ccOnly.label')}
+            description={t('ccOnly.hint')}
+            checked={settings.ccOnly}
+            onChange={(ccOnly) => onUpdate({ ccOnly })}
+          />
+          <Switch
+            label={t('audioOnly.label')}
+            description={t('audioOnly.hint')}
+            checked={settings.audioOnly}
+            onChange={(audioOnly) => onUpdate({ audioOnly })}
+          />
+        </div>
       </div>
     </section>
   );

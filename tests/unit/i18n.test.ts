@@ -38,7 +38,7 @@ describe('i18n (español e inglés)', () => {
   it('messages.json escapa el $ (chrome.i18n lo reserva)', () => {
     const messages = chromeMessages('es');
     expect(messages.text_rule_replacement?.message).toContain('$$1');
-    expect(messages.manifest_name?.message).toBe('Lee YouTube');
+    expect(messages.manifest_name?.message).toBe('Vozía');
     expect(messages.manifest_description?.message.length).toBeLessThanOrEqual(132);
     expect(chromeMessages('en').manifest_description?.message.length).toBeLessThanOrEqual(132);
   });

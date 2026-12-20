@@ -38,25 +38,29 @@ test.describe('bienvenida', () => {
       (await context.waitForEvent('page', {
         predicate: (p) => p.url().includes('/onboarding.html'),
       }));
-    await expect(welcome.getByRole('heading', { level: 1, name: 'Qué hace' })).toBeVisible();
+    await expect(
+      welcome.getByRole('heading', { level: 1, name: '¿Qué hace Vozía?' }),
+    ).toBeVisible();
+    await expect(welcome.getByText('Paso 1 de 3', { exact: true })).toBeVisible();
     await expectNoAxeViolations(welcome);
 
-    await welcome.getByRole('button', { name: 'Siguiente' }).click();
+    await welcome.getByRole('button', { name: 'Empezar' }).click();
     await expect(welcome.getByRole('heading', { name: 'Elige voz y velocidad' })).toBeFocused();
     await welcome.getByRole('slider', { name: 'Velocidad' }).focus();
     await welcome.keyboard.press('ArrowRight');
     await expectNoAxeViolations(welcome);
 
-    await welcome.getByRole('button', { name: 'Siguiente' }).click();
-    await expect(welcome.getByRole('button', { name: 'Abrir YouTube' })).toBeVisible();
-    await expect(welcome.getByText('Paso 3 de 3')).toBeVisible();
+    await welcome.getByRole('button', { name: 'Me gusta así' }).click();
+    await expect(welcome.getByRole('heading', { name: '¡Todo listo!' })).toBeFocused();
+    await expect(welcome.getByRole('button', { name: 'Probar ahora' })).toBeVisible();
+    await expectNoAxeViolations(welcome);
 
     // La velocidad elegida queda guardada.
     const saved = await welcome.evaluate(() => chrome.storage.sync.get('settings'));
     expect(saved.settings).toMatchObject({ speed: 1.1 });
 
     const closed = welcome.waitForEvent('close');
-    await welcome.getByRole('button', { name: 'Saltar' }).click();
+    await welcome.getByRole('button', { name: 'Lo haré después' }).click();
     await closed;
   });
 });
@@ -80,7 +84,7 @@ test('con Chrome en inglés la interfaz sale en inglés', async () => {
       name: chrome.runtime.getManifest().name,
       description: chrome.i18n.getMessage('manifest_description'),
     }));
-    expect(manifest.name).toBe('Lee YouTube');
+    expect(manifest.name).toBe('Vozía');
     expect(manifest.description).toMatch(/^Reads YouTube subtitles aloud/);
   } finally {
     await context.close();

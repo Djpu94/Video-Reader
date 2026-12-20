@@ -3,7 +3,6 @@ import { browser } from 'wxt/browser';
 import { t, UI_LOCALE } from '@/lib/i18n';
 import { Toast, useToast } from '@/lib/ui/components';
 import { useSettings } from '@/lib/ui/use-settings';
-import { chosenVoiceId } from '@/lib/ui/voice/model';
 import { playSample, useVoices } from '@/lib/ui/voice/use-voices';
 import { type OnboardingStep, OnboardingView } from './OnboardingView';
 
@@ -31,9 +30,9 @@ export function OnboardingApp() {
         lang={lang}
         onStep={setStep}
         onUpdate={(patch, opts) => void update(patch, opts)}
-        onSample={() => {
+        onSample={(voiceId) => {
           if (!settings) return;
-          playSample(lang, chosenVoiceId(settings, lang), settings).catch(() =>
+          playSample(lang, voiceId, settings).catch(() =>
             toast.show(t('voice.sampleError'), 'error'),
           );
         }}

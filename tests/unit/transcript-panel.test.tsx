@@ -98,7 +98,7 @@ describe('VirtualLayout', () => {
 
 function setup(over: Partial<PanelViewProps> = {}) {
   const props: PanelViewProps = {
-    status: { kind: 'reading', pill: { tone: 'active', label: 'Leyendo ahora…' } },
+    status: { kind: 'reading', pill: { tone: 'active', label: 'Leyendo' } },
     title: 'Vídeo de prueba',
     transcript: { videoId: 'v', lines: LINES, lang: 'en', translationLang: 'es' },
     currentId: 'c1',
@@ -196,7 +196,7 @@ describe('PanelView', () => {
 
   it('controles rápidos: pausa, velocidad y desfase por pasos', () => {
     const props = setup();
-    fireEvent.click(screen.getByRole('button', { name: 'Pausar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pausar voz' }));
     fireEvent.click(screen.getByRole('button', { name: 'Más rápido' }));
     fireEvent.click(screen.getByRole('button', { name: 'Voz antes' }));
 

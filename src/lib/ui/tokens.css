@@ -1,85 +1,133 @@
 /*
- * Tokens de diseño compartidos (popup, opciones y los paneles de prompts siguientes).
- * Claro por defecto; oscuro siguiendo al sistema. Los pares texto/fondo cumplen AA (4,5:1).
+ * Tokens de diseño de Vozía (popup, opciones, panel, bienvenida).
+ * Claro por defecto; oscuro siguiendo al sistema. Los pares texto/fondo cumplen AA (4,5:1) y los
+ * bordes de controles, 3:1. En oscuro el primario se aclara (#3DB5B3) para mantener el contraste.
  */
+
+/* Inter (SIL OFL 1.1, ver fonts/OFL.txt), variable 400–700, empaquetada: sin red. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./fonts/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("./fonts/inter-latin-ext-wght-normal.woff2") format("woff2-variations");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   color-scheme: light dark;
 
-  --vr-font: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --vr-font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --vr-font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --vr-bg: #fffcf7;
+  /* Superficies y texto */
+  --vr-bg: #f7f8fa;
   --vr-surface: #ffffff;
-  --vr-surface-soft: #f7f0e6;
-  --vr-text: #2b231d;
-  --vr-muted: #6e6157;
-  --vr-border: #e8ddcf;
-  --vr-border-strong: #b9a894;
+  --vr-surface-soft: #f1f3f6;
+  --vr-text: #1b1f24;
+  --vr-muted: #5b6470;
+  --vr-border: #e3e6eb;
+  --vr-border-strong: #cdd2d9;
+  /* Borde de controles (campos, interruptor apagado): 3:1 sobre la superficie. */
+  --vr-control: #8a939f;
 
-  --vr-accent: #a8401f; /* texto/enlaces de acento */
-  --vr-accent-fill: #b4482a; /* fondo de botones primarios (texto blanco) */
-  --vr-accent-fill-hover: #9a3a1c;
+  /* Primario (teal) */
+  --vr-accent: #0b6665; /* texto y enlaces */
+  --vr-accent-fill: #0e7c7b; /* fondo de botones primarios (texto blanco) */
+  --vr-accent-fill-hover: #0b6665;
   --vr-on-accent: #ffffff;
-  --vr-accent-soft: #fbede5;
-  --vr-accent-border: #c2532f;
+  --vr-accent-soft: #e3f2f1;
+  --vr-accent-border: #0e7c7b;
 
-  --vr-ok-bg: #e1f0e4;
-  --vr-ok-text: #24573a;
-  --vr-ok-dot: #2f6b47;
-  --vr-neutral-bg: #f1ece6;
-  --vr-neutral-text: #5c5047;
-  --vr-neutral-dot: #8a7d72;
-  --vr-chip-bg: #e5eef8;
-  --vr-chip-text: #1f4e7a;
-  --vr-danger-bg: #fce9e4;
-  --vr-danger-text: #8e2f17;
-  --vr-danger-border: #e3a593;
+  /* Acento cálido (coral): favoritas y detalles */
+  --vr-warm: #e2553a;
+  --vr-warm-soft: #ffede8;
+  --vr-warm-text: #b5391c;
 
-  --vr-switch-off: #8a7d72;
+  /* Estados */
+  --vr-ok-bg: #e4f4ec;
+  --vr-ok-text: #1e7650;
+  --vr-ok-dot: #2e9e6b;
+  --vr-warn-bg: #fdf3d3;
+  --vr-warn-text: #7a5800;
+  --vr-warn-dot: #e0a100;
+  --vr-neutral-bg: #f1f3f6;
+  --vr-neutral-text: #5b6470;
+  --vr-neutral-dot: #5b6470;
+  --vr-chip-bg: #e3f2f1;
+  --vr-chip-text: #0b6665;
+  --vr-danger-bg: #fbe8e8;
+  --vr-danger-text: #b03030;
+  --vr-danger-border: #eeb4b4;
+  --vr-danger-fill: #d64545;
+
+  --vr-switch-off: #8a939f;
   --vr-knob: #ffffff;
-  --vr-knob-text: #2b231d;
+  --vr-knob-text: #0b6665;
 
-  --vr-focus: #c2532f;
-  --vr-radius-sm: 8px;
-  --vr-radius: 12px;
-  --vr-radius-lg: 16px;
-  --vr-shadow: 0 8px 28px rgb(43 35 29 / 0.18);
+  --vr-focus: #0e7c7b;
+  --vr-radius-sm: 10px;
+  --vr-radius: 14px;
+  --vr-radius-lg: 18px;
+  --vr-shadow: 0 1px 2px rgb(27 31 36 / 0.06), 0 8px 24px rgb(27 31 36 / 0.08);
+  --vr-backdrop: rgb(15 18 22 / 0.45);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --vr-bg: #1c1814;
-    --vr-surface: #26201b;
-    --vr-surface-soft: #2e2721;
-    --vr-text: #f4ece3;
-    --vr-muted: #c2b4a6;
-    --vr-border: #3e352e;
-    --vr-border-strong: #7d6e61;
+    --vr-bg: #0f1216;
+    --vr-surface: #171b21;
+    --vr-surface-soft: #1f242b;
+    --vr-text: #e8eaed;
+    --vr-muted: #a3acb8;
+    --vr-border: #2a3038;
+    --vr-border-strong: #3a414b;
+    --vr-control: #6b7480;
 
-    --vr-accent: #f09a78;
-    --vr-accent-fill: #f09a78;
-    --vr-accent-fill-hover: #f5b195;
-    --vr-on-accent: #1c1814;
-    --vr-accent-soft: #3a2a22;
-    --vr-accent-border: #e0754f;
+    --vr-accent: #5cc9c7;
+    --vr-accent-fill: #3db5b3;
+    --vr-accent-fill-hover: #5cc9c7;
+    --vr-on-accent: #0f1216;
+    --vr-accent-soft: #12302f;
+    --vr-accent-border: #3db5b3;
 
-    --vr-ok-bg: #1f3326;
-    --vr-ok-text: #a6dbb5;
-    --vr-ok-dot: #5dbb7e;
-    --vr-neutral-bg: #332b25;
-    --vr-neutral-text: #d6cabe;
-    --vr-neutral-dot: #a5978a;
-    --vr-chip-bg: #1e2e40;
-    --vr-chip-text: #b3d0ef;
-    --vr-danger-bg: #3d2320;
-    --vr-danger-text: #f7b4a3;
-    --vr-danger-border: #7a3a2c;
+    --vr-warm: #ff8a6e;
+    --vr-warm-soft: #3a231d;
+    --vr-warm-text: #ff9a82;
 
-    --vr-switch-off: #7d6e61;
-    --vr-knob: #f4ece3;
-    --vr-knob-text: #1c1814;
+    --vr-ok-bg: #15301f;
+    --vr-ok-text: #5fd19d;
+    --vr-ok-dot: #5fd19d;
+    --vr-warn-bg: #33290f;
+    --vr-warn-text: #f2c94c;
+    --vr-warn-dot: #f2c94c;
+    --vr-neutral-bg: #1f242b;
+    --vr-neutral-text: #a3acb8;
+    --vr-neutral-dot: #a3acb8;
+    --vr-chip-bg: #12302f;
+    --vr-chip-text: #5cc9c7;
+    --vr-danger-bg: #3a1c1c;
+    --vr-danger-text: #f08a8a;
+    --vr-danger-border: #6b3030;
+    --vr-danger-fill: #f08a8a;
 
-    --vr-focus: #f09a78;
-    --vr-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+    --vr-switch-off: #6b7480;
+    --vr-knob: #ffffff;
+    --vr-knob-text: #0f1216;
+
+    --vr-focus: #3db5b3;
+    --vr-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 28px rgb(0 0 0 / 0.35);
+    --vr-backdrop: rgb(0 0 0 / 0.6);
   }
 }

@@ -2,6 +2,7 @@ import type { Voice } from '@/lib/contracts';
 import { type MessageKey, t } from '@/lib/i18n';
 import type { Settings, SettingsPatch } from '@/lib/settings/schema';
 import type { SaveState, UpdateOptions } from '@/lib/ui/use-settings';
+import type { NeuralVoiceControls } from '@/lib/ui/voice/use-neural-voices';
 import { SyncSection } from './SyncSection';
 import { TranslationOptions } from './TranslationOptions';
 import { VoiceSection } from './VoiceSection';
@@ -30,6 +31,8 @@ export interface OptionsViewProps {
   section: Section;
   settings: Settings | null;
   voices: readonly Voice[] | null;
+  /** Descarga y borrado de voces "Natural". */
+  neural?: NeuralVoiceControls | undefined;
   shortcuts: readonly Shortcut[] | null;
   saveState: SaveState;
   onUpdate: (patch: SettingsPatch, opts?: UpdateOptions) => void;
@@ -80,6 +83,7 @@ function ActiveSection(props: OptionsViewProps & { settings: Settings }) {
         <VoiceSection
           settings={settings}
           voices={props.voices}
+          neural={props.neural}
           onUpdate={onUpdate}
           onSample={props.onSample}
         />

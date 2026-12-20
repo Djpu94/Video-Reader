@@ -1,68 +1,81 @@
 ---
 name: piper-onnx
-description: Voz neuronal local con Piper (VITS) + onnxruntime-web (WebGPU/WASM) en el documento offscreen de Lee YouTube. Úsala al diseñar o implementar la voz neuronal, cargar o cachear modelos de voz, gestionar memoria/GPU o integrar el trabajo 'tts' del offscreen. Keywords: Piper, ONNX, onnxruntime-web, WebGPU, WASM, VITS, phonemizer, offscreen, TTS, AudioContext.
+description: Voz neuronal local con Piper (VITS) + onnxruntime-web (WASM) en el documento offscreen de Lee YouTube. Úsala al tocar src/lib/speech/neural/, cargar o cachear modelos de voz, medir latencia, gestionar memoria o integrar el trabajo 'tts' del offscreen. Keywords: Piper, ONNX, onnxruntime-web, WebGPU, WASM, VITS, phonemizer, piper_phonemize, offscreen, TTS, OPFS, prefetch.
 ---
 
 # Piper + onnxruntime-web
 
-> **Estado: planificado (prompt 6).** Aún no hay código. Esta skill fija las reglas de diseño para
-> que la implementación encaje con la infraestructura existente. Verifica nombres antes de citarlos.
+> **Estado: implementado (prompt 6).** Código en `src/lib/speech/neural/`. Verifica nombres antes
+> de citarlos.
 
 ## Encaje en la arquitectura
 
 ```text
-content script ── runOffscreenJob({ kind: 'tts', id, payload }) ──▶ SW relay ──▶ offscreen
-                                                                              └─ createJobServer({ tts: handler })
-                                                                                 └─ PiperSpeechProvider (ONNX + audio)
+content script: NeuralSpeech (SchedulerSpeech) ── runTtsJobOffscreen ──▶ SW relay ──▶ offscreen
+  └─ envuelve SystemSpeechProvider (fallback)                          └─ createJobServer({ tts })
+                                                                          └─ NeuralSpeechService
+                                                                             ├─ VoiceStore (OPFS)
+                                                                             ├─ PiperVoice (engine)
+                                                                             └─ AudioOutput (<audio>)
 ```
-- Reutiliza `src/lib/offscreen/{jobs,client,relay,server}.ts`: el handler `tts` es un *async
-  generator* que hace `yield` de chunks (`started`, `ended`, `error`), igual que `translate`.
-- Define `TtsPayloadSchema` / `TtsChunkSchema` en un `src/lib/speech/piper/protocol.ts`
-  (sustituye el `unknown` actual de `jobs.ts`).
-- En el content script, un `OffscreenSpeech` implementa la misma interfaz que `SystemSpeech`, para
-  que `SwitchableSpeech` cambie entre ellas sin que el scheduler lo note.
-- Razón del offscreen: añadir `AUDIO_PLAYBACK` a la existente `WORKERS`.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `catalog.json` / `catalog.ts` | Voces incluidas (URL fijada a una revisión, tamaño, SHA-256) y datos de eSpeak compartidos. |
+| `voice-store.ts` | Descarga con progreso y cancelación, verifica SHA-256 **antes** de escribir en OPFS (`voices/`), re-verifica al cargar. |
+| `engine.ts` | `PiperVoice`: fonemas → tensor → audio; cola con prioridad `now` / `ahead`. Sin APIs del navegador. |
+| `onnx-runtime.ts` | Runtime real: `piper_phonemize` (`/piper/`) + `onnxruntime-web/wasm`. |
+| `audio-output.ts` | WAV PCM 16 bits en `<audio>` con `preservesPitch` y `playbackRate`. |
+| `protocol.ts` | `TtsPayloadSchema` (`synthesize` / `speak`), `TtsChunkSchema` (`synthesized` / `started`), `TTS_ERRORS`. |
+| `service.ts` | Offscreen: LRU de 24 clips, una voz cargada, mapea errores a `JobError`. |
+| `neural-speech.ts` | Content script: `prefetch`, `measuredDurationMs`, `speak` con fallback, `onAudioStart`. |
 
 ## Reglas
 
 ### Ejecución
-- **Siempre en el offscreen**, nunca en el content script (CSP de YouTube, memoria de la pestaña).
-- Detecta `navigator.gpu` → WebGPU; si falla al crear sesión, WASM (`'wasm-unsafe-eval'` ya está
-  en la CSP). Informa el backend en el estado para la UI ("Acelerado por GPU").
-- Archivos de onnxruntime (`.wasm`, `.mjs`) copiados con el hook `build:publicAssets`, como Bergamot;
-  configura `ort.env.wasm.wasmPaths` hacia `browser.runtime.getURL('/ort/')`.
+- **Siempre en el offscreen** (motivos `WORKERS` + `AUDIO_PLAYBACK`), nunca en el content script.
+- **Solo WASM, un hilo** (`ort.env.wasm.numThreads = 1`: el offscreen no tiene aislamiento de
+  origen cruzado). WebGPU se midió y se descartó: su `.wasm` (28,7 MB, asyncify) tarda ~5 s en
+  cargar la voz más ~3 s de shaders en la primera frase; el de solo WASM (14,8 MB) ~2,7 s y RTF
+  ≈ 0,12. Reabrir WebGPU solo con una medición que lo justifique (y voces más grandes).
+- El `.wasm` de onnxruntime lo emite Vite (`new URL(..., import.meta.url)`); no lo copies a mano.
+  `piper_phonemize.{js,wasm}` sí se copian a `/piper/` en `build:publicAssets` (código: debe ser
+  local en MV3). Sus datos (18 MB) se descargan con la primera voz.
+- No uses el paquete npm `phonemizer`: solo inglés.
 
 ### Sesiones y memoria
-- **Una sesión por voz**, cacheada; al cambiar de voz, `session.release()` de la anterior.
-- No crees sesión por utterance.
-- Libera tensores/buffers GPU al terminar cada inferencia.
-- Si la memoria crece: prueba `enableCpuMemArena: false` y mide con DevTools antes de cambiar más.
-- Cierra el `AudioContext` cuando el offscreen queda sin trabajos (el SW lo cerrará igualmente).
+- **Una voz cargada**; al cambiar, `release()` de la anterior y vaciar la caché de clips.
+- Nunca una sesión por frase. Libera los tensores de salida (`output.dispose()`).
+- El runtime (fonemizador) se crea una vez y se reutiliza; fonemizar cuesta 13–50 ms.
 
 ### Modelos
-- Catálogo `voices/catalog.json` con `{ id, lang, url, sizeBytes, sha256, sampleRate }`.
-- Descarga bajo demanda **tras gesto del usuario** desde popup/opciones, con progreso (mismo patrón
-  que `ModelStore` de Bergamot: streaming + SHA-256 + guardado).
-- **Verifica el hash antes de cargar.** Nunca ejecutes bytes sin verificar.
-- Pesos (50–100 MB) → OPFS; metadatos → Dexie (ver `dexie-opfs`).
+- Nuevas voces: añádelas a `catalog.json` con SHA-256 y tamaño reales y URL con revisión fijada.
+  Solo voces de un hablante (`num_speakers = 1`).
+- **Nunca ejecutes bytes sin verificar**: `CorruptVoiceError` si el hash no coincide.
+- Descarga solo tras gesto del usuario (popup/opciones), con `downloadBytes` de
+  `src/lib/util/download.ts`.
 
-### Latencia
-- Objetivo: primera frase < 1,5 s con la voz en caché.
-- Precalcula la **siguiente** frase mientras suena la actual (lookahead de 1, máximo 2).
-- Cancela con `AbortSignal` (el puerto del trabajo se cierra ⇒ abortar inferencia y audio).
-- Referencia: Piper VITS en WASM ≈ RTF 0,4–0,5 en Chromium de escritorio; WebGPU, menor.
+### Latencia y sincronía
+- Objetivo: primera frase < 1,5 s tras play con la voz en caché. Medido: 15 ms (en frío ~3,5 s).
+- El planificador adelanta `PREFETCH_COUNT` frases en `PREFETCH_HORIZON_MS`, también en pausa:
+  eso calienta el offscreen antes de que la persona pulse play. No lo quites.
+- La duración real (`measuredDurationMs`) alimenta la política de ajuste. Cualquier envoltorio
+  (`SwitchableSpeech`) debe **reenviar** `prefetch` y `measuredDurationMs`.
+- Lo urgente nunca espera a re-sintetizar: la velocidad se ajusta con `playbackRate`.
 
 ### Fallos
-- Cualquier error de carga/inferencia ⇒ **fallback a la voz del sistema** + aviso no bloqueante en la UI
-  + log estructurado (`console.warn('[tts]', { voiceId, backend, error })`).
+- `voice-missing` / `voice-corrupt` / `voice-failed` ⇒ la voz se marca fallida, suena la del
+  sistema y `onFallback` avisa **una vez**. Otros errores (puerto cortado) ⇒ solo esa frase.
+- `retryFailedVoices()` al cambiar los ajustes de voz.
 
 ## Tests
-- Handler `tts` con un `PiperEngine` doble (como `BergamotEngine` en los tests de traducción).
-- `OffscreenSpeech` con `portPair()` de `tests/unit/translation-fakes.ts`.
-- Test de fallback: el motor lanza ⇒ `SwitchableSpeech` pasa a `SystemSpeech`.
-- Benchmark manual documentado en el README (no en CI).
+- Dobles en `tests/unit/neural-fakes.ts` (`FakePiperRuntime`, `FakeAudioOutput`, `memoryFileStore`,
+  `testCatalog`).
+- Modelo corrupto de punta a punta por puertos: `tests/unit/neural-speech.test.ts`.
+- Piper real (opcional, no CI): `PIPER_E2E_DIR=… pnpm test:e2e neural` — descarga, corta la red,
+  reproduce y exige < 1,5 s sin fallback. Para ver la consola del offscreen en una E2E, lanza
+  Chromium con `--enable-logging=stderr` y `DEBUG=pw:browser`.
 
 ## Legibilidad
-El *plumbing* de ONNX vive en `PiperSpeechProvider`; el scheduler solo ve la interfaz de voz.
-Si el proveedor pasa de ~150 líneas, sepáralo en `model-store` (descarga/caché), `engine`
-(inferencia) y `audio-queue` (reproducción) — tres archivos, no diez.
+El *plumbing* de ONNX vive en `onnx-runtime.ts`; `engine.ts` es puro y testeable; el planificador
+solo ve `SchedulerSpeech`. No añadas archivos por capa: amplía los existentes.

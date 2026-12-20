@@ -21,7 +21,9 @@
   },
   "dependencies": {
     "@browsermt/bergamot-translator": "^0.4.9",
+    "@diffusionstudio/piper-wasm": "1.0.0",
     "dexie": "^4.4.7",
+    "onnxruntime-web": "1.31.1",
     "preact": "^11.3.0",
     "zod": "^4.6.7"
   },

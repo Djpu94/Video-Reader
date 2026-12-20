@@ -5,16 +5,18 @@ import { USER_RANGES } from '@/lib/settings/schema';
 import { Slider, Switch } from '@/lib/ui/components';
 import { sliderHandlers } from '@/lib/ui/use-settings';
 import { chooseVoice, chosenVoiceId, favoriteVoiceId, toggleFavorite } from '@/lib/ui/voice/model';
+import type { NeuralVoiceControls } from '@/lib/ui/voice/use-neural-voices';
 import { VoiceList } from '@/lib/ui/voice/VoiceList';
 import type { SectionProps } from './OptionsView';
 
 interface Props extends SectionProps {
   voices: readonly Voice[] | null;
+  neural?: NeuralVoiceControls | undefined;
   onSample: (voice: Voice) => void;
 }
 
 /** "Voz y lectura": voces por idioma, velocidad, tono, volumen, ducking y doblaje. */
-export function VoiceSection({ settings, voices, onUpdate, onSample }: Props) {
+export function VoiceSection({ settings, voices, neural, onUpdate, onSample }: Props) {
   const [lang, setLang] = useState('es');
   const favoriteId = favoriteVoiceId(settings, lang);
 
@@ -37,6 +39,7 @@ export function VoiceSection({ settings, voices, onUpdate, onSample }: Props) {
             onChoose={(voice) => onUpdate(chooseVoice(settings, lang, voice.id))}
             onToggleFavorite={(voice) => onUpdate(toggleFavorite(settings, lang, voice.id))}
             onSample={onSample}
+            neural={neural}
           />
         )}
       </div>

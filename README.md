@@ -255,3 +255,74 @@ traduce en el equipo. Solo se descargan, una vez, los paquetes/modelos de idioma
    frases originales.
 
 El caso Bergamot sin red está cubierto también por un test unitario (`translation-providers.test.ts`).
+
+## Voz natural sin conexión (prompt 6)
+
+Voces "Natural" (Piper, VITS en ONNX) que leen el vídeo **en el equipo**, sin internet, una vez
+descargadas. Aparecen en el selector de voz con un botón "Descargar 63 MB".
+
+- **Dónde corre:** en el documento offscreen (motivos `WORKERS` y `AUDIO_PLAYBACK`). El content
+  script usa `NeuralSpeech` (`src/lib/speech/neural/neural-speech.ts`), que habla con el
+  offscreen por el trabajo `tts` (`TtsPayloadSchema` / `TtsChunkSchema` en `protocol.ts`):
+  `synthesize` (síntesis adelantada, devuelve la duración real) y `speak` (suena y avisa con
+  `started`). Cerrar el puerto corta la reproducción.
+- **Motor** (`engine.ts`, `onnx-runtime.ts`): `piper_phonemize` (eSpeak NG en WASM, en `/piper/`)
+  convierte el texto en ids de fonemas; onnxruntime-web (solo WASM, un hilo) genera el audio;
+  `audio-output.ts` lo reproduce como WAV en un `<audio>` con `preservesPitch`. Una sola voz
+  cargada a la vez; lo que debe sonar ya pasa delante de lo adelantado.
+- **Decisión anotada — sin WebGPU:** medido con `es_ES-davefx-medium` en Chromium, el paquete
+  WebGPU de onnxruntime (`.wasm` de 28,7 MB) tardaba ~5 s en cargar la voz y ~3 s más en la
+  primera frase (shaders); el de solo WASM (14,8 MB) la carga en ~2,7 s y sintetiza ~8× más
+  rápido que el tiempo real, de sobra con la síntesis adelantada. Además la build pasa de
+  35,5 MB a 21,5 MB.
+- **Catálogo** incluido (`src/lib/speech/neural/catalog.json`): 8 voces (es-ES, es-MX, en-US,
+  en-GB, pt-BR, fr-FR, de-DE, it-IT), ~63 MB cada una, de Hugging Face (`rhasspy/piper-voices`,
+  revisión fijada) con URL, tamaño y SHA-256. Los datos de eSpeak (18 MB, jsDelivr) se descargan
+  con la primera voz y se borran con la última. Ambos servidores envían CORS: no hace falta
+  `host_permissions`.
+- **Descarga** (`voice-store.ts`): desde el popup u opciones, con progreso (%), cancelación y
+  verificación SHA-256 **antes** de guardar en OPFS (`voices/`). Al cargar se verifica de nuevo:
+  un archivo dañado nunca llega al motor.
+- **Sincronía:** el planificador adelanta las `PREFETCH_COUNT = 3` frases siguientes (en los
+  próximos 30 s), también con el vídeo en pausa, y usa la **duración real** de cada clip para la
+  política de ajuste (`speedup`, `pause`, `skip`). La velocidad se aplica con `playbackRate`; si
+  cambia mucho (≥ 1,35×) se vuelve a sintetizar lo adelantado. El tono no se aplica a estas voces.
+- **Fallback:** si la voz falta, está dañada o el motor falla, se usa la voz del sistema
+  automáticamente y el botón del reproductor lo anuncia ("La voz natural Dave está dañada…").
+  Un corte pasajero (offscreen cerrado) solo afecta a esa frase. Cambiar o descargar voces vuelve
+  a intentarlo.
+- **UI:** estados _Descargando voz… N %_ y _Lista sin conexión_; en Opciones → Voz se pueden
+  borrar las voces descargadas. Sin otros ajustes nuevos.
+
+### Latencia medida
+
+Chromium de Playwright 1.66 (headless), Windows 11, WASM de un hilo, `es_ES-davefx-medium`:
+
+| Situación                                                  | Desde | Hasta que suena                                |
+| ---------------------------------------------------------- | ----- | ---------------------------------------------- |
+| Voz en caché (el offscreen la cargó con el vídeo en pausa) | play  | **15 ms** (luego 3–5 ms por frase)             |
+| En frío (play nada más cargar la página)                   | play  | ~3,5 s (offscreen ~1 s + cargar la voz ~2,7 s) |
+
+La E2E `tests/e2e/neural.spec.ts` lo mide con el modelo real. No corre en CI (63 MB):
+
+```bash
+# carpeta con es_ES-davefx-medium.onnx y es_ES-davefx-medium.onnx.json
+PIPER_E2E_DIR=/ruta/a/la/voz pnpm build && PIPER_E2E_DIR=/ruta/a/la/voz pnpm test:e2e neural
+```
+
+Descarga la voz desde Opciones (Hugging Face y jsDelivr servidos desde disco), corta esos
+servidores, reproduce el vídeo simulado y exige: sin fallback, y primera frase < 1,5 s.
+El caso **modelo corrupto** (error claro y voz del sistema) está en
+`tests/unit/neural-speech.test.ts`, de punta a punta por los puertos del offscreen.
+
+### Prueba manual: voz natural sin conexión
+
+1. En Chrome, Opciones → Voz → Voces naturales → **Descargar 63 MB** en _Dave_. Espera a _Lista
+   sin conexión_ (el botón muestra el % y se puede cancelar).
+2. Elige _Dave_ como voz y abre un vídeo con subtítulos. Ponlo en pausa unos segundos.
+3. **Desconecta la red** (modo avión) y dale a play: se lee con la voz natural, sincronizada.
+   En la consola de la pestaña (nivel _Verbose_): `[Lee YouTube voz neuronal] suena en N ms`.
+4. Dañar el modelo: `chrome://extensions` → _Inspeccionar vistas: offscreen.html_ → consola:
+   `const d = await navigator.storage.getDirectory(); const v = await d.getDirectoryHandle('voices'); const w = await (await v.getFileHandle('es_ES-davefx-medium.onnx')).createWritable(); await w.write('roto'); await w.close(); location.reload();`
+   Al volver a reproducir, el botón del reproductor avisa de que la voz está dañada y suena la del
+   sistema. Bórrala y descárgala de nuevo desde Opciones.

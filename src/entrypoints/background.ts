@@ -106,8 +106,9 @@ const ensureOffscreen = offscreenCreator({
     const { fakeTranslation } = await getDebugFlags();
     await browser.offscreen.createDocument({
       url: browser.runtime.getURL(fakeTranslation ? `${OFFSCREEN_URL}?fake=1` : OFFSCREEN_URL),
-      reasons: [browser.offscreen.Reason.WORKERS],
-      justification: 'Traducción local de subtítulos (Translator API o Bergamot en un worker WASM)',
+      reasons: [browser.offscreen.Reason.WORKERS, browser.offscreen.Reason.AUDIO_PLAYBACK],
+      justification:
+        'Traducción local de subtítulos (Translator API o Bergamot) y voz neuronal Piper sin conexión',
     });
   },
 });

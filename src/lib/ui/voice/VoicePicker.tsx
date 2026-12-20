@@ -4,6 +4,7 @@ import { t } from '../../i18n';
 import type { Settings } from '../../settings/schema';
 import { Modal } from '../components/Modal';
 import { chosenVoiceId, favoriteVoiceId } from './model';
+import type { NeuralVoiceControls } from './use-neural-voices';
 import { VoiceList } from './VoiceList';
 
 export interface VoicePickerProps {
@@ -16,6 +17,7 @@ export interface VoicePickerProps {
   onChoose: (lang: string, voice: Voice) => void;
   onToggleFavorite: (lang: string, voice: Voice) => void;
   onSample: (voice: Voice) => void;
+  neural?: NeuralVoiceControls;
 }
 
 /** Selector de voz en un modal: filtro de idioma, muestra y favorita. */
@@ -28,6 +30,7 @@ export function VoicePicker({
   onChoose,
   onToggleFavorite,
   onSample,
+  neural,
 }: VoicePickerProps) {
   const [lang, setLang] = useState(initialLang);
   useEffect(() => {
@@ -45,6 +48,7 @@ export function VoicePicker({
         onChoose={(v) => onChoose(lang, v)}
         onToggleFavorite={(v) => onToggleFavorite(lang, v)}
         onSample={onSample}
+        neural={neural}
       />
     </Modal>
   );

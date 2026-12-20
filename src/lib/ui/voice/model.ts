@@ -40,7 +40,8 @@ export function effectiveVoice(
   const id = chosenVoiceId(s, lang) ?? favoriteVoiceId(s, lang);
   const found = id ? voices.find((v) => v.id === id) : undefined;
   if (found) return { voice: found, auto: false };
-  const list = voicesFor(voices, lang);
+  // Sin preferencia suena una voz ya instalada (una natural sin descargar no puede sonar).
+  const list = voicesFor(voices, lang).filter((v) => v.installed);
   return { voice: list.find((v) => v.id === autoId) ?? list[0], auto: true };
 }
 

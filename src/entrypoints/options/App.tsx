@@ -4,6 +4,7 @@ import type { Voice } from '@/lib/contracts';
 import { t } from '@/lib/i18n';
 import { Toast, useToast } from '@/lib/ui/components';
 import { useSettings } from '@/lib/ui/use-settings';
+import { useNeuralVoices } from '@/lib/ui/voice/use-neural-voices';
 import { playSample, useVoices } from '@/lib/ui/voice/use-voices';
 import { isSection, OptionsView, type Section, type Shortcut } from './OptionsView';
 
@@ -12,7 +13,9 @@ const SHORTCUTS_PAGE = 'chrome://extensions/shortcuts';
 /** Contenedor de la página de opciones: conecta ajustes, voces, atajos y la sección del hash. */
 export function OptionsApp() {
   const { settings, update, saveState } = useSettings();
-  const voices = useVoices();
+  const systemVoices = useVoices();
+  const neural = useNeuralVoices();
+  const voices = systemVoices && [...systemVoices, ...neural.voices];
   const shortcuts = useShortcuts();
   const section = useHashSection();
   const toast = useToast();
@@ -30,6 +33,13 @@ export function OptionsApp() {
         section={section}
         settings={settings}
         voices={voices}
+        neural={{
+          ...neural.controls,
+          onRemove: (voice) =>
+            void neural
+              .remove(voice)
+              .then(() => toast.show(t('voice.removed', { name: voice.name }))),
+        }}
         shortcuts={shortcuts}
         saveState={saveState}
         onUpdate={(patch, opts) => void update(patch, opts)}

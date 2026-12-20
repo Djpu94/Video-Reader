@@ -2,6 +2,10 @@ import { browser } from 'wxt/browser';
 import { createRouter, notify } from '@/lib/messaging/bus';
 import { OFFSCREEN_PORT, type PortLike } from '@/lib/offscreen/jobs';
 import { createJobServer } from '@/lib/offscreen/server';
+import { htmlAudioOutput } from '@/lib/speech/neural/audio-output';
+import { createBrowserPiperRuntime } from '@/lib/speech/neural/onnx-runtime';
+import { NeuralSpeechService } from '@/lib/speech/neural/service';
+import { opfsFileStore, VoiceStore } from '@/lib/speech/neural/voice-store';
 import { WorkerBergamotEngine } from '@/lib/translation/bergamot/engine';
 import { ModelStore } from '@/lib/translation/bergamot/model-store';
 import { BergamotProvider } from '@/lib/translation/bergamot/provider';
@@ -13,7 +17,8 @@ import { TranslationService } from '@/lib/translation/service';
 /*
  * Documento offscreen: contexto de la extensión (no de la página) donde corren los trabajos
  * pesados. Prompt 5: traducción (Translator API de Chrome o Bergamot WASM en un worker), con la
- * caché y los modelos en IndexedDB (Dexie). Prompt 6 añade 'tts'.
+ * caché y los modelos en IndexedDB (Dexie). Prompt 6: voz neuronal Piper (ONNX) con las voces en
+ * OPFS y el audio reproducido aquí (razón AUDIO_PLAYBACK).
  *
  * Solo tiene la API chrome.runtime: los ajustes y banderas llegan por la URL o por los trabajos.
  */
@@ -39,6 +44,17 @@ const service = new TranslationService({
   logger: console,
 });
 
+const neuralSpeech = new NeuralSpeechService({
+  store: new VoiceStore({ files: opfsFileStore() }),
+  createRuntime: (phonemizerData) =>
+    createBrowserPiperRuntime({
+      phonemizerData,
+      assetUrl: (path) => new URL(path, location.origin).href,
+    }),
+  output: htmlAudioOutput(document),
+  logger: console,
+});
+
 // Mientras haya trabajos, avisa al SW cada 20 s: es quien reenvía las respuestas por los puertos.
 let keepalive: ReturnType<typeof setInterval> | undefined;
 const serve = createJobServer(
@@ -55,6 +71,7 @@ const serve = createJobServer(
           })();
       }
     },
+    tts: (payload, { signal }) => neuralSpeech.handle(payload, signal),
   },
   {
     logger: console,

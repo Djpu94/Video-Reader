@@ -52,6 +52,16 @@ function signOf(value: number): string {
   return '';
 }
 
+/** 63221984 → "63 MB" (decimal, como los tamaños de descarga). */
+export function formatBytes(bytes: number): string {
+  const megabytes = bytes / 1_000_000;
+  return new Intl.NumberFormat(UI_LOCALE, {
+    style: 'unit',
+    unit: 'megabyte',
+    maximumFractionDigits: megabytes < 10 ? 1 : 0,
+  }).format(megabytes);
+}
+
 export const formatMs = (ms: number) => t('unit.ms', { value: format(ms, 0) });
 
 /** 0.8 → "80 %" */

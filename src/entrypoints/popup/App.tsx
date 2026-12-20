@@ -8,6 +8,7 @@ import { TranslateSection } from '@/lib/ui/translation/TranslateSection';
 import { useSettings } from '@/lib/ui/use-settings';
 import { useTabState } from '@/lib/ui/use-tab-state';
 import { chooseVoice, toggleFavorite } from '@/lib/ui/voice/model';
+import { useNeuralVoices } from '@/lib/ui/voice/use-neural-voices';
 import { autoVoiceId, playSample, useVoices } from '@/lib/ui/voice/use-voices';
 import { VoicePicker } from '@/lib/ui/voice/VoicePicker';
 import { PopupView, type QuickLink, readingLang, trackLanguage } from './PopupView';
@@ -21,7 +22,11 @@ const LINKS: Record<QuickLink, string> = {
 export function App() {
   const { settings, update } = useSettings();
   const tab = useTabState();
-  const voices = useVoices();
+  const systemVoices = useVoices();
+  const neural = useNeuralVoices();
+  const voices = systemVoices && [...systemVoices, ...neural.voices];
+  // En el popup no se borran voces (eso va en opciones); cerrarlo cancela una descarga.
+  const { onRemove: _removeInOptions, ...neuralControls } = neural.controls;
   const toast = useToast();
   const [pickerLang, setPickerLang] = useState<string | null>(null);
   const lang = readingLang(tab.subtitles);
@@ -78,6 +83,7 @@ export function App() {
           onChoose={(l, v) => void update(chooseVoice(settings, l, v.id))}
           onToggleFavorite={(l, v) => void update(toggleFavorite(settings, l, v.id))}
           onSample={(v) => sample(v, v.lang)}
+          neural={neuralControls}
         />
       )}
       <Toast message={toast.message} />

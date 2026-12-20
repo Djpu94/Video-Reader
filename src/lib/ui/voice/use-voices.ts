@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Voice } from '../../contracts';
 import { sampleText } from '../../i18n';
+import { isNeuralVoiceId } from '../../speech/neural/catalog';
+import { runTtsJobOffscreen } from '../../speech/neural/neural-speech';
 import { SystemSpeechProvider } from '../../speech/system-speech';
 import { isAbortError } from '../../util/async';
 
@@ -56,6 +58,21 @@ export async function playSample(
   current?.abort();
   const controller = new AbortController();
   current = controller;
+  if (isNeuralVoiceId(voiceId)) {
+    // Voz natural: suena en el documento offscreen, igual que durante la lectura.
+    const payload = {
+      op: 'speak',
+      voiceId,
+      text: sampleText(lang),
+      rate: opts.speed,
+      volume: opts.volume,
+    } as const;
+    return runTtsJobOffscreen(payload, () => undefined, controller.signal).catch(
+      (error: unknown) => {
+        if (!controller.signal.aborted) throw error;
+      },
+    );
+  }
   const p = getProvider();
   if (!p) throw new Error('speechSynthesis no disponible');
   try {

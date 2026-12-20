@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Cue, PlaybackState } from '@/lib/contracts';
-import { Scheduler, type SchedulerSettings, UNDUCK_DELAY_MS } from '@/lib/playback/scheduler';
+import type { Cue, PlaybackState, SpeechRequest } from '@/lib/contracts';
+import {
+  PREFETCH_COUNT,
+  PREFETCH_HORIZON_MS,
+  Scheduler,
+  type SchedulerSettings,
+  UNDUCK_DELAY_MS,
+} from '@/lib/playback/scheduler';
 import { cue, FakeAds, FakeMedia, FakeSpeech, SETTINGS } from './playback-fakes';
 
 // Frases de 10 caracteres → 500 ms de voz a velocidad 1 (50 ms/carácter).
@@ -386,5 +392,77 @@ describe('Scheduler: frases traducidas (prompt 5)', () => {
     await step(600);
     expect(speech.requests[0]?.rate).toBeGreaterThan(1);
     expect(speech.requests[0]?.rate).toBeLessThanOrEqual(1.5);
+  });
+});
+
+/** Voz con síntesis adelantada (como la neuronal): registra lo adelantado y sabe duraciones reales. */
+class PrefetchingSpeech extends FakeSpeech {
+  readonly prefetched: string[] = [];
+  readonly realMs = new Map<string, number>();
+  prefetch(req: SpeechRequest) {
+    this.prefetched.push(req.text);
+  }
+  measuredDurationMs(req: SpeechRequest) {
+    const ms = this.realMs.get(req.text);
+    return ms === undefined ? undefined : ms / req.rate;
+  }
+}
+
+function setupPrefetch(settings: Partial<SchedulerSettings> = {}, cues: Cue[] = CUES) {
+  const media = new FakeMedia();
+  const speech = new PrefetchingSpeech();
+  const events: string[] = [];
+  const scheduler = new Scheduler({
+    speech,
+    media,
+    settings: { ...SETTINGS, ...settings },
+    onSpeech: (e) => events.push(`${e.type} ${e.cue.id}`),
+  });
+  scheduler.setSource({ mode: 'complete', cues });
+  const step = async (ms: number) => {
+    for (let done = 0; done < ms; done += 50) {
+      if (!media.paused) media.currentTime += (50 * media.playbackRate) / 1000;
+      await vi.advanceTimersByTimeAsync(50);
+      media.emit('timeupdate');
+    }
+  };
+  return { media, speech, events, scheduler, step };
+}
+
+describe('Scheduler: síntesis adelantada (voces neuronales)', () => {
+  it(`con el vídeo en pausa ya adelanta las próximas ${PREFETCH_COUNT} frases`, () => {
+    const many = Array.from({ length: 6 }, (_, i) =>
+      cue(`c${i}`, 1_000 + i * 2_000, 2_000 + i * 2_000, `frase ${i}`),
+    );
+    const { speech, media } = setupPrefetch({}, many);
+
+    media.emit('timeupdate');
+
+    expect(speech.prefetched).toEqual(['frase 0', 'frase 1', 'frase 2']);
+    expect(speech.requests).toHaveLength(0);
+  });
+
+  it(`no adelanta frases a más de ${PREFETCH_HORIZON_MS / 1000} s del punto actual`, () => {
+    const far = [
+      cue('c0', 1_000, 2_000, 'cerca'),
+      cue('c1', PREFETCH_HORIZON_MS + 5_000, PREFETCH_HORIZON_MS + 6_000, 'lejos'),
+    ];
+    const { speech, media } = setupPrefetch({}, far);
+
+    media.emit('timeupdate');
+
+    expect(speech.prefetched).toEqual(['cerca']);
+  });
+
+  it('la duración real manda sobre la estimación al aplicar la política (saltar)', async () => {
+    const { speech, media, events, step } = setupPrefetch({ fitPolicy: 'skip' });
+    // Estimada: 500 ms (cabe). Real: 3 s (no cabe en la ventana de 2 s).
+    speech.realMs.set('aaaaaaaaaa', 3_000);
+
+    media.play();
+    await step(1_100);
+
+    expect(events).toContain('skip c0');
+    expect(speech.requests.map((r) => r.text)).not.toContain('aaaaaaaaaa');
   });
 });

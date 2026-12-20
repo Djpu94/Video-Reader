@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { TtsPayloadSchema } from '../speech/neural/protocol';
 import { TranslatePayloadSchema } from '../translation/protocol';
 
 /*
@@ -10,7 +11,7 @@ import { TranslatePayloadSchema } from '../translation/protocol';
  * El SW crea el documento offscreen bajo demanda y reenvía los mensajes en ambos sentidos.
  * El primer mensaje del cliente es el trabajo; después llegan `chunk`* y un `done` o un `error`.
  * Cerrar el puerto cancela el trabajo (salvo los que deban seguir solos, p. ej. una descarga).
- * El prompt 6 añade el payload de 'tts'.
+ * 'tts' (prompt 6): voz neuronal Piper, ver src/lib/speech/neural/protocol.ts.
  */
 
 export const CLIENT_PORT = 'job';
@@ -22,7 +23,7 @@ export const OffscreenJobSchema = z.discriminatedUnion('kind', [
     id: z.string().min(1),
     payload: TranslatePayloadSchema,
   }),
-  z.object({ kind: z.literal('tts'), id: z.string().min(1), payload: z.unknown() }),
+  z.object({ kind: z.literal('tts'), id: z.string().min(1), payload: TtsPayloadSchema }),
 ]);
 export type OffscreenJob = z.infer<typeof OffscreenJobSchema>;
 export type JobKind = OffscreenJob['kind'];

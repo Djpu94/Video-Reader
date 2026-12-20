@@ -71,7 +71,13 @@ export default defineBackground({
     });
 
     // Al instalar o actualizar, guardar los settings ya migrados.
-    browser.runtime.onInstalled.addListener(() => void saveMigratedSettings());
+    browser.runtime.onInstalled.addListener(({ reason }) => {
+      void saveMigratedSettings();
+      // Bienvenida (prompt 9) solo la primera vez, no en cada actualización.
+      if (reason === 'install') {
+        void browser.tabs.create({ url: browser.runtime.getURL('/onboarding.html') });
+      }
+    });
   },
 });
 

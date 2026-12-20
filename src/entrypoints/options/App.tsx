@@ -1,8 +1,17 @@
 import { useEffect, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import type { Voice } from '@/lib/contracts';
-import { t } from '@/lib/i18n';
+import { t, UI_LOCALE } from '@/lib/i18n';
+import {
+  type BackupError,
+  backupFileName,
+  createBackup,
+  MAX_BACKUP_BYTES,
+  parseBackup,
+} from '@/lib/settings/backup';
+import { getSettings, replaceSettings, resetSettings } from '@/lib/settings/store';
 import { Toast, useToast } from '@/lib/ui/components';
+import { downloadText, FileTooLargeError, readTextFile } from '@/lib/ui/files';
 import { useSettings } from '@/lib/ui/use-settings';
 import { chosenVoiceId, favoriteVoiceId } from '@/lib/ui/voice/model';
 import { useNeuralVoices } from '@/lib/ui/voice/use-neural-voices';
@@ -13,7 +22,8 @@ const SHORTCUTS_PAGE = 'chrome://extensions/shortcuts';
 
 /** Contenedor de la página de opciones: conecta ajustes, voces, atajos y la sección del hash. */
 export function OptionsApp() {
-  const { settings, update, saveState } = useSettings();
+  const { settings, update, flush, saveState } = useSettings();
+  const [importError, setImportError] = useState<BackupError | 'too-big' | null>(null);
   const systemVoices = useVoices();
   const neural = useNeuralVoices();
   const voices = systemVoices && [...systemVoices, ...neural.voices];
@@ -31,11 +41,47 @@ export function OptionsApp() {
   /** «Oír» del diccionario: con la voz que se usa para el idioma de la página. */
   const say = (text: string) => {
     if (!settings) return;
-    const lang = document.documentElement.lang || 'es';
+    const lang = UI_LOCALE;
     const voiceId = chosenVoiceId(settings, lang) ?? favoriteVoiceId(settings, lang);
     playSample(lang, voiceId, settings, text).catch(() =>
       toast.show(t('voice.sampleError'), 'error'),
     );
+  };
+
+  const data = {
+    importError,
+    onExport: () =>
+      void flush()
+        .then(() => getSettings())
+        .then((saved) => downloadText(createBackup(saved), backupFileName(), 'application/json')),
+    onImport: (file: File) =>
+      void (async () => {
+        setImportError(null);
+        try {
+          const result = parseBackup(await readTextFile(file, MAX_BACKUP_BYTES));
+          if (!result.ok) {
+            setImportError(result.error); // no se toca nada
+            return;
+          }
+          await flush();
+          await replaceSettings(result.settings);
+          toast.show(t('data.imported'));
+        } catch (error) {
+          if (error instanceof FileTooLargeError) setImportError('too-big');
+          else {
+            console.warn('[Lee YouTube opciones] importar', error);
+            toast.show(t('options.saveError'), 'error');
+          }
+        }
+      })(),
+    onReset: () =>
+      void flush()
+        .then(() => resetSettings())
+        .then(() => toast.show(t('data.reset.done')))
+        .catch((error: unknown) => {
+          console.warn('[Lee YouTube opciones] restablecer', error);
+          toast.show(t('options.saveError'), 'error');
+        }),
   };
 
   return (
@@ -56,6 +102,7 @@ export function OptionsApp() {
         onUpdate={(patch, opts) => void update(patch, opts)}
         onSample={sample}
         onSay={say}
+        data={data}
         onChangeShortcuts={() => void browser.tabs.create({ url: SHORTCUTS_PAGE })}
       />
       <Toast message={toast.message} />

@@ -110,6 +110,14 @@ function setup(over: Partial<PanelViewProps> = {}) {
     onTogglePause: vi.fn(),
     onSeek: vi.fn(),
     onEnableCc: vi.fn(),
+    files: {
+      canExport: true,
+      hasTranslation: true,
+      canLoad: true,
+      onExport: vi.fn(),
+      onLoadFile: vi.fn(),
+      onClearFile: vi.fn(),
+    },
     ...over,
   };
   render(<PanelView {...props} />);

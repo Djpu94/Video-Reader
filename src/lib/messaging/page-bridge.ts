@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CueSchema } from '../contracts/media';
 import { SubtitlesStateSchema } from '../contracts/subtitles';
+import { SubtitleFilePayloadSchema } from '../contracts/transcript';
 import { VideoIdSchema } from './protocol';
 
 /*
@@ -54,6 +55,12 @@ export const ToMainSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('isolated/enable-cc') }),
   /** Modo solo audio: calidad mínima con la pestaña oculta (true) o la de antes (false). */
   z.object({ type: z.literal('isolated/set-low-quality'), low: z.boolean() }),
+  /** Archivo de subtítulos para el vídeo `videoId` (prompt 9); null lo quita. */
+  z.object({
+    type: z.literal('isolated/subtitle-file'),
+    videoId: VideoIdSchema,
+    file: SubtitleFilePayloadSchema.nullable(),
+  }),
 ]);
 export type ToMain = z.infer<typeof ToMainSchema>;
 

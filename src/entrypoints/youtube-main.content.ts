@@ -6,6 +6,7 @@ import { SubtitleOrchestrator } from '@/lib/subtitles/orchestrator';
 import { createPageApi } from '@/lib/subtitles/page-api';
 import { createCaptureProvider } from '@/lib/subtitles/providers/capture';
 import { createDomProvider } from '@/lib/subtitles/providers/dom';
+import { createFileProvider, SubtitleFileStore } from '@/lib/subtitles/providers/file';
 import { createTranscriptProvider } from '@/lib/subtitles/providers/transcript';
 import { playerResponseChannel } from '@/lib/subtitles/tracks';
 import { pollUntil } from '@/lib/util/async';
@@ -33,6 +34,7 @@ export default defineContentScript({
     capture.install(window);
 
     let bridge: Bridge<ToIsolated> | undefined;
+    const files = new SubtitleFileStore();
     /** Último canal conocido, para reenviarlo si el content script se conecta tarde. */
     let videoInfo: Extract<ToIsolated, { type: 'main/video-info' }> | undefined;
     let restoreQuality: (() => void) | undefined;
@@ -68,6 +70,7 @@ export default defineContentScript({
 
     const orchestrator = new SubtitleOrchestrator({
       providers: [
+        createFileProvider(files),
         createCaptureProvider({ capture }),
         createTranscriptProvider(),
         createDomProvider(),
@@ -107,6 +110,11 @@ export default defineContentScript({
               restoreQuality?.();
               restoreQuality = undefined;
             }
+            break;
+          case 'isolated/subtitle-file':
+            if (msg.file) files.set(msg.videoId, msg.file);
+            else files.delete(msg.videoId);
+            if (msg.videoId === orchestrator.videoId) void orchestrator.load(msg.videoId);
             break;
           case 'isolated/get-cues': {
             const cues = orchestrator.currentCues();

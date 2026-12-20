@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { TrackSchema } from './media';
 
 /** Fuente que entregó los cues: captura de red, panel de transcripción o DOM del reproductor. */
-export const SubtitleSourceIdSchema = z.enum(['capture', 'transcript', 'dom']);
+export const SubtitleSourceIdSchema = z.enum(['file', 'capture', 'transcript', 'dom']);
 export type SubtitleSourceId = z.infer<typeof SubtitleSourceIdSchema>;
 
 export const SubtitlesStatusSchema = z.enum(['loading', 'ready', 'no-subtitles', 'capture-failed']);

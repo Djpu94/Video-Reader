@@ -40,7 +40,22 @@ function keepValidItems(fieldSchema: z.ZodType, value: unknown): unknown {
   return value;
 }
 
-function isRecord(value: unknown): value is Raw {
+/** Aplica las migraciones pendientes (sin validar). Una versión más nueva se lee tal cual. */
+export function upgradeRaw(stored: Raw): Raw {
+  let raw: Raw = { ...stored };
+  let version = Math.min(
+    typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
+    SETTINGS_SCHEMA_VERSION,
+  );
+  while (version < SETTINGS_SCHEMA_VERSION) {
+    version += 1;
+    const step = MIGRATIONS[version];
+    if (step) raw = step(raw);
+  }
+  return raw;
+}
+
+export function isRecord(value: unknown): value is Raw {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -52,17 +67,8 @@ function isRecord(value: unknown): value is Raw {
 export function migrateSettings(stored: unknown): Settings {
   if (!isRecord(stored)) return structuredClone(DEFAULT_SETTINGS);
 
-  let raw: Raw = { ...stored };
   // Versión más nueva (sync con otro equipo actualizado): se lee lo compatible.
-  let version = Math.min(
-    typeof raw.schemaVersion === 'number' ? raw.schemaVersion : 1,
-    SETTINGS_SCHEMA_VERSION,
-  );
-  while (version < SETTINGS_SCHEMA_VERSION) {
-    version += 1;
-    const step = MIGRATIONS[version];
-    if (step) raw = step(raw);
-  }
+  const raw = upgradeRaw(stored);
 
   const defaults: Raw = structuredClone(DEFAULT_SETTINGS);
   const shape: Record<string, z.ZodType> = SettingsSchema.shape;

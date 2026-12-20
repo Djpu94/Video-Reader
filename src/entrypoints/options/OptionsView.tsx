@@ -4,6 +4,7 @@ import type { Settings, SettingsPatch } from '@/lib/settings/schema';
 import type { SaveState, UpdateOptions } from '@/lib/ui/use-settings';
 import type { NeuralVoiceControls } from '@/lib/ui/voice/use-neural-voices';
 import { ChannelsSection } from './ChannelsSection';
+import { DataSection, type DataSectionProps, PrivacySection } from './DataSection';
 import { SyncSection } from './SyncSection';
 import { TextSection } from './TextSection';
 import { TranslationOptions } from './TranslationOptions';
@@ -15,6 +16,8 @@ const SECTIONS = [
   ['traduccion', 'options.translate'],
   ['texto', 'options.text'],
   ['canales', 'options.channels'],
+  ['datos', 'options.data'],
+  ['privacidad', 'options.privacy'],
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 
 export type Section = (typeof SECTIONS)[number][0];
@@ -44,6 +47,8 @@ export interface OptionsViewProps {
   /** Lee un texto con la voz elegida (diccionario). */
   onSay: (text: string) => void;
   onChangeShortcuts: () => void;
+  /** Copia de los ajustes y restablecer. */
+  data: DataSectionProps;
 }
 
 /** Lo que reciben todas las secciones. */
@@ -107,6 +112,10 @@ function ActiveSection(props: OptionsViewProps & { settings: Settings }) {
       return <TranslationOptions settings={settings} onUpdate={onUpdate} />;
     case 'texto':
       return <TextSection settings={settings} onUpdate={onUpdate} onSay={props.onSay} />;
+    case 'datos':
+      return <DataSection {...props.data} />;
+    case 'privacidad':
+      return <PrivacySection />;
     case 'canales':
       return <ChannelsSection settings={settings} voices={props.voices} onUpdate={onUpdate} />;
   }

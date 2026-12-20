@@ -4,6 +4,10 @@
  */
 export const es = {
   'app.name': 'Video Reader',
+  // Ficha del manifest (chrome.i18n: __MSG_manifest_name__)
+  'manifest.name': 'Lee YouTube',
+  'manifest.description':
+    'Lee en voz alta los subtítulos de YouTube al ritmo del vídeo. Sin conexión y sin telemetría.',
 
   // Interruptor principal
   'main.label': 'Leer en voz alta',
@@ -264,4 +268,84 @@ export const es = {
   'profile.rememberHint': '¿Usar esta voz y velocidad siempre en {name}?',
   'profile.saved': 'Guardado para {name}',
   'profile.forget': 'Olvidar',
+  // Archivos, datos, bienvenida y privacidad (prompt 9)
+  'files.toggle': 'Archivos',
+  'files.format': 'Formato',
+  'files.format.srt': 'SRT (con tiempos)',
+  'files.format.txt': 'TXT (solo texto)',
+  'files.content': 'Contenido',
+  'files.content.original': 'Original',
+  'files.content.translated': 'Traducción',
+  'files.content.both': 'Ambas',
+  'files.export': 'Exportar transcripción',
+  'files.load': 'Cargar subtítulos (SRT o VTT)',
+  'files.load.hint': 'Solo para este vídeo y hasta que recargues la pestaña.',
+  'files.active': 'Usando {name}',
+  'files.clear': 'Volver a los de YouTube',
+  'files.error.empty': 'Ese archivo no tiene frases con tiempos. Elige un SRT o un VTT.',
+  'files.error.tooBig': 'El archivo es demasiado grande (más de 5 MB).',
+  'files.error.read': 'No se pudo leer el archivo.',
+  'files.error.noVideo': 'Abre un vídeo en la pestaña antes de cargar subtítulos.',
+  'options.data': 'Copia y restablecer',
+  'options.data.intro': 'Guarda tus ajustes en un archivo, recupéralos o vuelve a empezar.',
+  'data.export': 'Exportar ajustes',
+  'data.export.hint': 'Un archivo JSON con tus voces, reglas, diccionario y perfiles.',
+  'data.import': 'Importar ajustes',
+  'data.import.hint': 'Sustituye todos tus ajustes por los del archivo.',
+  'data.imported': 'Ajustes importados',
+  'data.import.error': 'No se importó nada: {reason}',
+  'data.import.notJson': 'el archivo no es JSON válido.',
+  'data.import.notOurs': 'no es un archivo de ajustes de Lee YouTube.',
+  'data.import.newer': 'es de una versión más nueva de la extensión.',
+  'data.import.invalid': 'el valor de «{field}» no es válido.',
+  'data.import.tooBig': 'el archivo es demasiado grande.',
+  'data.reset': 'Restablecer ajustes',
+  'data.reset.hint': 'Vuelve a los valores de fábrica. Las voces descargadas no se borran.',
+  'data.reset.title': '¿Restablecer todos los ajustes?',
+  'data.reset.body':
+    'Se perderán tus voces elegidas, reglas, diccionario y perfiles de canal. No se puede deshacer.',
+  'data.reset.confirm': 'Sí, restablecer',
+  'data.reset.cancel': 'Cancelar',
+  'data.reset.done': 'Ajustes restablecidos',
+  'options.privacy': 'Privacidad',
+  'options.privacy.intro':
+    'Cero telemetría: nada de lo que lees ni de lo que haces sale de tu equipo.',
+  'privacy.noTelemetry':
+    'Sin telemetría ni analítica. La extensión no tiene servidor propio ni cuentas.',
+  'privacy.local': 'Los subtítulos, las traducciones y la voz se procesan en tu equipo.',
+  'privacy.storage':
+    'Tus ajustes se guardan en Chrome (sincronizados con tu cuenta de Chrome si tienes la sincronización activada); las listas largas, solo en este equipo.',
+  'privacy.network':
+    'Solo se descargan, una vez y si los pides, los modelos de traducción y de voz. Las descargas no llevan datos tuyos.',
+  'privacy.permissions': 'Permisos que pide y por qué',
+  'privacy.perm.youtube':
+    'youtube.com: leer los subtítulos del vídeo y poner el botón en el reproductor.',
+  'privacy.perm.storage': 'storage: guardar tus ajustes.',
+  'privacy.perm.offscreen': 'offscreen: sonar la voz natural y traducir sin bloquear la página.',
+  'privacy.perm.sidePanel': 'sidePanel: el panel de la transcripción.',
+  'privacy.perm.models':
+    'Descargas de modelos (bergamot.s3.amazonaws.com, huggingface.co, cdn.jsdelivr.net): solo los paquetes de traducción y las voces naturales que elijas.',
+  'privacy.policy': 'Política de privacidad completa',
+  'onboarding.title': 'Te damos la bienvenida a Lee YouTube',
+  'onboarding.steps': 'Pasos',
+  'onboarding.step': 'Paso {current} de {total}',
+  'onboarding.skip': 'Saltar',
+  'onboarding.back': 'Atrás',
+  'onboarding.next': 'Siguiente',
+  'onboarding.finish': 'Terminar',
+  'onboarding.what.title': 'Qué hace',
+  'onboarding.what.body':
+    'Lee en voz alta los subtítulos de los vídeos de YouTube, al ritmo del vídeo. Puede traducirlos antes de leerlos, y todo pasa en tu equipo.',
+  'onboarding.what.point1':
+    'Pulsa el botón de la extensión o el del reproductor para encender o apagar la lectura.',
+  'onboarding.what.point2':
+    'Abre la transcripción en el panel lateral para buscar y saltar a cualquier frase.',
+  'onboarding.voice.title': 'Elige voz y velocidad',
+  'onboarding.voice.body': 'Puedes cambiarlas cuando quieras desde el botón de la extensión.',
+  'onboarding.voice.label': 'Voz en {lang}',
+  'onboarding.voice.auto': 'Automática (la del sistema)',
+  'onboarding.try.title': 'Probar ahora',
+  'onboarding.try.body': 'Escucha cómo suena y abre un vídeo con subtítulos para empezar.',
+  'onboarding.try.listen': 'Escuchar una muestra',
+  'onboarding.try.open': 'Abrir YouTube',
 } as const;

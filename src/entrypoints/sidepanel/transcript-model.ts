@@ -1,4 +1,5 @@
 import type { SpeechWord, Transcript, TranscriptLine } from '@/lib/contracts';
+import { UI_LOCALE } from '@/lib/i18n';
 
 /*
  * Lógica pura del panel de transcripción: fusión de cambios por revisión, qué texto se ve,
@@ -61,7 +62,7 @@ function fold(text: string): { folded: string; origin: number[] } {
   const origin: number[] = [];
   let index = 0;
   for (const char of text) {
-    const plain = char.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es');
+    const plain = char.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase(UI_LOCALE);
     for (const unit of plain) {
       folded += unit;
       origin.push(index);

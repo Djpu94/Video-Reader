@@ -1,0 +1,89 @@
+.ob {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 32px 20px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ob-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.ob-brand {
+  font-family: var(--vr-font-display);
+  font-size: 20px;
+  font-weight: 600;
+}
+.ob-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  gap: 8px;
+}
+.ob-steps li {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--vr-radius-sm);
+  border: 1px solid var(--vr-border);
+  color: var(--vr-muted);
+  font-weight: 600;
+  font-size: 13px;
+}
+.ob-steps li[aria-current="step"] {
+  color: var(--vr-accent);
+  background: var(--vr-accent-soft);
+  border-color: var(--vr-accent-border);
+}
+.ob-step-num {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  flex: none;
+}
+.ob-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 22px 24px;
+}
+.ob-card h1 {
+  font-family: var(--vr-font-display);
+  font-size: 24px;
+  font-weight: 600;
+}
+.ob-card h1:focus {
+  outline: none;
+}
+.ob-points {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ob-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ob-sample {
+  align-self: flex-start;
+}
+.ob-footer {
+  display: flex;
+  justify-content: space-between;
+}
+@media (max-width: 480px) {
+  .ob-steps {
+    flex-direction: column;
+  }
+}

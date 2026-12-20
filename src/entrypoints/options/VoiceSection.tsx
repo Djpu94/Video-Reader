@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import type { Voice } from '@/lib/contracts';
-import { formatPercent, formatPitch, formatSpeed, t } from '@/lib/i18n';
+import { formatPercent, formatPitch, formatSpeed, t, UI_LOCALE } from '@/lib/i18n';
 import { USER_RANGES } from '@/lib/settings/schema';
 import { Slider, Switch } from '@/lib/ui/components';
 import { sliderHandlers } from '@/lib/ui/use-settings';
@@ -17,7 +17,7 @@ interface Props extends SectionProps {
 
 /** "Voz y lectura": voces por idioma, velocidad, tono, volumen, ducking y doblaje. */
 export function VoiceSection({ settings, voices, neural, onUpdate, onSample }: Props) {
-  const [lang, setLang] = useState('es');
+  const [lang, setLang] = useState<string>(UI_LOCALE);
   const favoriteId = favoriteVoiceId(settings, lang);
 
   return (

@@ -8,6 +8,7 @@ import {
   formatSpeed,
   type MessageKey,
   t,
+  UI_LOCALE,
 } from '@/lib/i18n';
 import { type Settings, type SettingsPatch, USER_RANGES } from '@/lib/settings/schema';
 import { Chip, Notice, Select, Slider, StatusPill, Switch } from '@/lib/ui/components';
@@ -74,7 +75,7 @@ export function trackLanguage(subtitles: SubtitlesState | null): string | null {
 
 /** Idioma de la voz: el de los subtítulos del vídeo; si no se sabe, español. */
 export function readingLang(subtitles: SubtitlesState | null): string {
-  return trackLanguage(subtitles) ?? 'es';
+  return trackLanguage(subtitles) ?? UI_LOCALE;
 }
 
 /** Popup sin efectos: todo entra por props (los tests lo pintan en cada estado). */

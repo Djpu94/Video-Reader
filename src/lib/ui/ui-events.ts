@@ -25,6 +25,7 @@ function ensureRouter() {
   listening = true;
   createRouter('ui', {
     'ui/tab-video-changed': dispatch('ui/tab-video-changed'),
+    'ui/tab-channel-changed': dispatch('ui/tab-channel-changed'),
     'ui/subtitles-state': dispatch('ui/subtitles-state'),
     'ui/playback-state': dispatch('ui/playback-state'),
     'ui/translation-progress': dispatch('ui/translation-progress'),

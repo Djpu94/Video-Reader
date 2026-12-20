@@ -8,6 +8,7 @@ import type {
 } from '../contracts';
 import type { FitPolicy } from '../settings/schema';
 import { lookupByLang } from '../speech/voices';
+import { mapWordToSource } from '../speech/words';
 import { isAbortError } from '../util/async';
 import type { AdSignal, MediaLike } from './media';
 import { VolumeController } from './volume';
@@ -41,7 +42,7 @@ export type SchedulerSpeech = SpeechProvider & {
 
 /** Lo que pasa con cada locución (depuración, tests y la palabra que suena en el panel). */
 export type SpeechEvent =
-  | { type: 'start' | 'end' | 'cancel' | 'skip'; cue: Cue; rate?: number }
+  | { type: 'start' | 'end' | 'cancel' | 'skip'; cue: Cue; rate?: number; voiceId?: string }
   | { type: 'word'; cue: Cue; word: WordRange };
 
 export interface SchedulerOptions {
@@ -413,13 +414,19 @@ export class Scheduler {
     this.#speaking = { index, cue, controller, slotEndMs };
     clearTimeout(this.#unduckTimer);
     this.#volume.setSpeaking(true);
-    this.#opts.onSpeech?.({ type: 'start', cue, rate });
+    this.#opts.onSpeech?.({
+      type: 'start',
+      cue,
+      rate,
+      ...(request.voiceId ? { voiceId: request.voiceId } : {}),
+    });
     this.#updateState();
     try {
       const onWord = (word: WordRange) => {
-        if (this.#speaking?.controller === controller) {
-          this.#opts.onSpeech?.({ type: 'word', cue, word });
-        }
+        if (this.#speaking?.controller !== controller) return;
+        // El panel resalta sobre el texto de la frase, no sobre lo que se dice.
+        const shown = mapWordToSource(request.text, cue.text, word);
+        if (shown) this.#opts.onSpeech?.({ type: 'word', cue, word: shown });
       };
       await this.#opts.speech.speak({ ...request, rate }, controller.signal, { onWord });
       if (this.#speaking?.controller === controller) this.#opts.onSpeech?.({ type: 'end', cue });

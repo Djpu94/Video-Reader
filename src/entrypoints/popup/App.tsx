@@ -3,15 +3,31 @@ import { browser } from 'wxt/browser';
 import type { Voice } from '@/lib/contracts';
 import { t } from '@/lib/i18n';
 import { notifyTab, sendToTab } from '@/lib/messaging/bus';
+import {
+  channelProfile,
+  profileFromSettings,
+  removeProfilePatch,
+  routePatch,
+  saveProfilePatch,
+  touchesProfile,
+  withChannelProfile,
+} from '@/lib/settings/profiles';
+import type { SettingsPatch } from '@/lib/settings/schema';
 import { Toast, useToast } from '@/lib/ui/components';
 import { TranslateSection } from '@/lib/ui/translation/TranslateSection';
-import { useSettings } from '@/lib/ui/use-settings';
+import { type UpdateOptions, useSettings } from '@/lib/ui/use-settings';
 import { useTabState } from '@/lib/ui/use-tab-state';
 import { chooseVoice, toggleFavorite } from '@/lib/ui/voice/model';
 import { useNeuralVoices } from '@/lib/ui/voice/use-neural-voices';
 import { autoVoiceId, playSample, useVoices } from '@/lib/ui/voice/use-voices';
 import { VoicePicker } from '@/lib/ui/voice/VoicePicker';
-import { PopupView, type QuickLink, readingLang, trackLanguage } from './PopupView';
+import {
+  type PopupProfile,
+  PopupView,
+  type QuickLink,
+  readingLang,
+  trackLanguage,
+} from './PopupView';
 
 const LINKS: Record<QuickLink, string> = {
   transcript: browser.runtime.getURL('/sidepanel.html'),
@@ -21,8 +37,23 @@ const LINKS: Record<QuickLink, string> = {
 };
 
 export function App() {
-  const { settings, update } = useSettings();
+  const { settings: stored, update: save } = useSettings();
   const tab = useTabState();
+  const channel = tab.videoId ? tab.channel : undefined;
+  // Lo que se ve es lo que suena en este canal: con su perfil, si lo tiene.
+  const settings = stored && withChannelProfile(stored, channel?.channelId);
+  const hasProfile = Boolean(stored && channelProfile(stored, channel?.channelId));
+  const [offer, setOffer] = useState(false);
+  const update = (patch: SettingsPatch, opts?: UpdateOptions) => {
+    if (!stored) return Promise.resolve();
+    if (channel && !hasProfile && touchesProfile(patch)) setOffer(true);
+    return save(routePatch(stored, channel?.channelId, patch), opts);
+  };
+  const profile: PopupProfile | undefined = channel && {
+    channelName: channel.channelName,
+    active: hasProfile,
+    offer,
+  };
   const systemVoices = useVoices();
   const neural = useNeuralVoices();
   const voices = systemVoices && [...systemVoices, ...neural.voices];
@@ -48,6 +79,17 @@ export function App() {
         voices={voices}
         autoVoiceId={autoVoiceId(lang)}
         onUpdate={(patch, opts) => void update(patch, opts)}
+        profile={profile}
+        onRememberProfile={() => {
+          if (!stored || !channel) return;
+          const created = profileFromSettings(stored, channel.channelId, channel.channelName);
+          void save(saveProfilePatch(stored, channel.channelId, created));
+          setOffer(false);
+          toast.show(t('profile.saved', { name: channel.channelName }));
+        }}
+        onForgetProfile={() => {
+          if (stored && channel) void save(removeProfilePatch(stored, channel.channelId));
+        }}
         onEnableCc={async () => {
           if (tab.tabId == null) return;
           // El aviso del popup se actualiza solo con el nuevo estado; un fallo aquí no se muestra.

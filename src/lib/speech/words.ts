@@ -48,3 +48,37 @@ export function playWordTimeline(
   );
   signal.addEventListener('abort', () => timers.forEach(clearTimeout), { once: true });
 }
+
+/**
+ * Pasa una palabra de lo que se dice (`spoken`, ya con filtros y diccionario) al texto de la
+ * frase (`source`), que es lo que se ve en el panel. Busca la misma palabra cerca de su
+ * posición proporcional; si no está (el diccionario la cambió), usa la palabra equivalente
+ * por orden.
+ */
+export function mapWordToSource(
+  spoken: string,
+  source: string,
+  word: WordRange,
+): WordRange | undefined {
+  if (spoken === source) return word;
+  const sourceWords = wordRanges(source);
+  if (!sourceWords.length) return undefined;
+  const spokenWords = wordRanges(spoken);
+  const order = Math.max(
+    spokenWords.findIndex((w) => w.charIndex + w.charLength > word.charIndex),
+    0,
+  );
+  const expected = Math.min(
+    Math.round((order * sourceWords.length) / Math.max(spokenWords.length, 1)),
+    sourceWords.length - 1,
+  );
+  const needle = spoken.slice(word.charIndex, word.charIndex + word.charLength).toLowerCase();
+  let best: { word: WordRange; distance: number } | undefined;
+  sourceWords.forEach((candidate, i) => {
+    const text = source.slice(candidate.charIndex, candidate.charIndex + candidate.charLength);
+    if (text.toLowerCase() !== needle) return;
+    const distance = Math.abs(i - expected);
+    if (!best || distance < best.distance) best = { word: candidate, distance };
+  });
+  return best?.word ?? sourceWords[expected];
+}

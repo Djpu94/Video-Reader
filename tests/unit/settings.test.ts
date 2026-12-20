@@ -42,12 +42,35 @@ describe('migrateSettings', () => {
       futuro: 1,
       enabled: false,
     });
-    expect(s.schemaVersion).toBe(1);
+    expect(s.schemaVersion).toBe(2);
     expect(s.enabled).toBe(false);
+  });
+
+  it('v1 → v2: conserva lo de antes y estrena las reglas incluidas', () => {
+    const s = migrateSettings({ schemaVersion: 1, speed: 1.5, voiceByLang: { es: 'voz-1' } });
+    expect(s).toMatchObject({ schemaVersion: 2, speed: 1.5, voiceByLang: { es: 'voz-1' } });
+    expect(s.filters.map((rule) => rule.id)).toEqual(['sound-tags', 'emojis', 'acronyms']);
+    expect(s).toMatchObject({
+      dictionary: [],
+      channelProfiles: {},
+      ccOnly: false,
+      audioOnly: false,
+    });
+  });
+
+  it('en listas y perfiles solo descarta lo inválido', () => {
+    const good = { id: 'a', word: 'NASA', say: 'nasa', caseSensitive: false };
+    const s = migrateSettings({
+      ...DEFAULT_SETTINGS,
+      dictionary: [good, { id: 'b', word: '', say: 'x', caseSensitive: false }, 42],
+      channelProfiles: { UCbueno: { name: 'Bueno', updatedAt: 1 }, UCmalo: { name: 3 } },
+    });
+    expect(s.dictionary).toEqual([good]);
+    expect(Object.keys(s.channelProfiles)).toEqual(['UCbueno']);
   });
 });
 
-describe('store (chrome.storage.sync)', () => {
+describe('store (chrome.storage.sync + local)', () => {
   it('lee, escribe y fusiona cambios parciales', async () => {
     expect(await getSettings()).toEqual(DEFAULT_SETTINGS);
     await updateSettings({ enabled: false, translate: { target: 'en' } });
@@ -55,7 +78,24 @@ describe('store (chrome.storage.sync)', () => {
     expect(s.enabled).toBe(false);
     expect(s.translate).toEqual({ enabled: false, target: 'en' });
     const raw = await fakeBrowser.storage.sync.get(SETTINGS_STORAGE_KEY);
-    expect(raw[SETTINGS_STORAGE_KEY]).toMatchObject({ schemaVersion: 1, enabled: false });
+    expect(raw[SETTINGS_STORAGE_KEY]).toMatchObject({ schemaVersion: 2, enabled: false });
+  });
+
+  it('lo de v2 va a storage.local y no toca sync', async () => {
+    await updateSettings({ ccOnly: true });
+    const local = await fakeBrowser.storage.local.get(SETTINGS_STORAGE_KEY);
+    const synced = await fakeBrowser.storage.sync.get(SETTINGS_STORAGE_KEY);
+
+    expect(local[SETTINGS_STORAGE_KEY]).toMatchObject({ ccOnly: true, filters: expect.any(Array) });
+    expect(synced[SETTINGS_STORAGE_KEY]).toBeUndefined();
+    expect((await getSettings()).ccOnly).toBe(true);
+  });
+
+  it('en sync nunca se cuelan los campos locales (ni al leerlos de vuelta)', async () => {
+    await fakeBrowser.storage.sync.set({
+      [SETTINGS_STORAGE_KEY]: { schemaVersion: 2, ccOnly: true },
+    });
+    expect((await getSettings()).ccOnly).toBe(false);
   });
 
   it('rechaza un cambio inválido sin guardar nada', async () => {
@@ -67,10 +107,14 @@ describe('store (chrome.storage.sync)', () => {
     const cb = vi.fn();
     const stop = watchSettings(cb);
     await updateSettings({ speed: 1.5 });
-    expect(cb).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(cb).toHaveBeenCalledOnce());
     expect(cb.mock.calls[0]?.[0].speed).toBe(1.5);
+    await updateSettings({ audioOnly: true }); // también los de storage.local
+    await vi.waitFor(() => expect(cb).toHaveBeenCalledTimes(2));
+    expect(cb.mock.calls[1]?.[0].audioOnly).toBe(true);
     stop();
     await updateSettings({ speed: 2 });
-    expect(cb).toHaveBeenCalledOnce();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(cb).toHaveBeenCalledTimes(2);
   });
 });

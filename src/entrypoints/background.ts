@@ -21,6 +21,10 @@ export default defineBackground({
         withTabId(sender, (tabId) => notify({ type: 'ui/tab-video-changed', tabId, videoId }));
         return null;
       },
+      'background/channel-changed': ({ videoId }, sender) => {
+        withTabId(sender, (tabId) => notify({ type: 'ui/tab-channel-changed', tabId, videoId }));
+        return null;
+      },
       'background/subtitles-state': ({ state }, sender) => {
         withTabId(sender, (tabId) => notify({ type: 'ui/subtitles-state', tabId, state }));
         return null;

@@ -54,6 +54,7 @@ export async function playSample(
   lang: string,
   voiceId: string | undefined,
   opts: { speed: number; pitch: number; volume: number },
+  text = sampleText(lang),
 ): Promise<void> {
   current?.abort();
   const controller = new AbortController();
@@ -63,7 +64,7 @@ export async function playSample(
     const payload = {
       op: 'speak',
       voiceId,
-      text: sampleText(lang),
+      text,
       rate: opts.speed,
       volume: opts.volume,
     } as const;
@@ -78,7 +79,7 @@ export async function playSample(
   try {
     await p.speak(
       {
-        text: sampleText(lang),
+        text,
         lang,
         ...(voiceId ? { voiceId } : {}),
         rate: opts.speed,

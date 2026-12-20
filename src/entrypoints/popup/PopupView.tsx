@@ -16,7 +16,7 @@ import { sliderHandlers, type UpdateOptions } from '@/lib/ui/use-settings';
 import { effectiveVoice, favoriteVoiceId } from '@/lib/ui/voice/model';
 import { VoiceCard } from '@/lib/ui/voice/VoiceCard';
 
-export type QuickLink = 'voice' | 'sync' | 'shortcuts';
+export type QuickLink = 'transcript' | 'voice' | 'sync' | 'shortcuts';
 
 export interface PopupTab {
   videoId: string | null;
@@ -45,6 +45,7 @@ export interface PopupViewProps {
 }
 
 const LINK_ORDER: readonly [QuickLink, MessageKey][] = [
+  ['transcript', 'links.transcript'],
   ['voice', 'links.settings'],
   ['sync', 'links.sync'],
   ['shortcuts', 'links.shortcuts'],

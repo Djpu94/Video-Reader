@@ -1,4 +1,5 @@
 import type { Cue, Track, Voice } from './media';
+import type { WordRange } from './transcript';
 
 /*
  * Interfaces de proveedores. Solo contratos: las implementaciones llegan en prompts posteriores.
@@ -45,11 +46,21 @@ export interface SpeechRequest {
   volume: number;
 }
 
+/** Avisos opcionales durante una locución (prompt 7: resaltar la palabra que suena). */
+export interface SpeechHooks {
+  /** Empieza a sonar la palabra `word` del texto pedido. */
+  onWord?: (word: WordRange) => void;
+}
+
 export interface SpeechProvider {
   readonly id: string;
   listVoices(): Promise<Voice[]>;
   /** Resuelve al terminar de hablar; rechaza con AbortError si `signal` se aborta. */
-  speak(req: SpeechRequest, signal: AbortSignal): Promise<{ durationMs: number }>;
+  speak(
+    req: SpeechRequest,
+    signal: AbortSignal,
+    hooks?: SpeechHooks,
+  ): Promise<{ durationMs: number }>;
   /** `voiceId` (opcional, prompt 3): la estimación se calibra por voz. */
   estimateDurationMs(text: string, rate: number, voiceId?: string): number;
   cancel(): void;

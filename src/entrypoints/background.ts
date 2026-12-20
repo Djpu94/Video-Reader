@@ -29,6 +29,16 @@ export default defineBackground({
         withTabId(sender, (tabId) => notify({ type: 'ui/playback-state', tabId, state }));
         return null;
       },
+      'background/transcript-changed': ({ videoId, revision }, sender) => {
+        withTabId(sender, (tabId) =>
+          notify({ type: 'ui/transcript-changed', tabId, videoId, revision }),
+        );
+        return null;
+      },
+      'background/speech-word': ({ word }, sender) => {
+        withTabId(sender, (tabId) => notify({ type: 'ui/speech-word', tabId, word }));
+        return null;
+      },
       'background/keepalive': () => null,
       'background/ping': () => ({ pong: true, from: 'background' }),
       'background/get-tab-state': async ({ tabId }) => {

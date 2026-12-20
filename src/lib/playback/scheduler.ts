@@ -1,4 +1,11 @@
-import type { Cue, CueSource, PlaybackState, SpeechProvider, SpeechRequest } from '../contracts';
+import type {
+  Cue,
+  CueSource,
+  PlaybackState,
+  SpeechProvider,
+  SpeechRequest,
+  WordRange,
+} from '../contracts';
 import type { FitPolicy } from '../settings/schema';
 import { lookupByLang } from '../speech/voices';
 import { isAbortError } from '../util/async';
@@ -32,6 +39,11 @@ export type SchedulerSpeech = SpeechProvider & {
   resolveVoiceId?(lang: string, preferredId?: string): string | undefined;
 };
 
+/** Lo que pasa con cada locución (depuración, tests y la palabra que suena en el panel). */
+export type SpeechEvent =
+  | { type: 'start' | 'end' | 'cancel' | 'skip'; cue: Cue; rate?: number }
+  | { type: 'word'; cue: Cue; word: WordRange };
+
 export interface SchedulerOptions {
   speech: SchedulerSpeech;
   media: MediaLike;
@@ -39,12 +51,8 @@ export interface SchedulerOptions {
   settings: SchedulerSettings;
   transformText?: TransformText;
   onState?: (state: PlaybackState) => void;
-  /** Callback al empezar/terminar cada locución (depuración y tests). */
-  onSpeech?: (event: {
-    type: 'start' | 'end' | 'cancel' | 'skip';
-    cue: Cue;
-    rate?: number;
-  }) => void;
+  /** Al empezar/terminar cada locución y en cada palabra (si la voz lo sabe). */
+  onSpeech?: (event: SpeechEvent) => void;
   requestFrame?: (cb: () => void) => number;
   cancelFrame?: (id: number) => void;
   videoId?: string;
@@ -408,7 +416,12 @@ export class Scheduler {
     this.#opts.onSpeech?.({ type: 'start', cue, rate });
     this.#updateState();
     try {
-      await this.#opts.speech.speak({ ...request, rate }, controller.signal);
+      const onWord = (word: WordRange) => {
+        if (this.#speaking?.controller === controller) {
+          this.#opts.onSpeech?.({ type: 'word', cue, word });
+        }
+      };
+      await this.#opts.speech.speak({ ...request, rate }, controller.signal, { onWord });
       if (this.#speaking?.controller === controller) this.#opts.onSpeech?.({ type: 'end', cue });
     } catch (error) {
       if (!isAbortError(error) && !this.#warnedLangs.has(cue.lang)) {

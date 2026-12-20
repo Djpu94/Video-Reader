@@ -189,6 +189,30 @@ describe('NeuralSpeech (content script)', () => {
     expect(system.requests[0]?.voiceId).toBe('Microsoft Helena');
   });
 
+  it('sin eventos de palabra: las estima con la duración real del clip', async () => {
+    vi.useFakeTimers();
+    let finish: () => void = () => undefined;
+    const runJob = vi.fn<RunTtsJob>(
+      (_payload, onChunk) =>
+        new Promise<void>((resolve) => {
+          onChunk({ kind: 'started', durationMs: 1_000 });
+          finish = resolve;
+        }),
+    );
+    const speech = new NeuralSpeech({ system: new FakeSpeech(), runJob });
+    const seen: number[] = [];
+
+    const done = speech.speak(request({ text: 'uno dos' }), new AbortController().signal, {
+      onWord: (w) => seen.push(w.charIndex),
+    });
+    await vi.advanceTimersByTimeAsync(600); // "dos" empieza en 4/7 de 1 s ≈ 571 ms
+    finish();
+    await done;
+    vi.useRealTimers();
+
+    expect(seen).toEqual([0, 4]);
+  });
+
   it('avisa de la latencia cuando la frase empieza a sonar', async () => {
     const runJob = vi.fn<RunTtsJob>(async (_payload, onChunk) => {
       onChunk({ kind: 'started', durationMs: 1_000 });

@@ -1,4 +1,4 @@
-import type { SpeechRequest, Voice } from '../contracts';
+import type { SpeechHooks, SpeechRequest, Voice } from '../contracts';
 import type { SchedulerSpeech } from '../playback/scheduler';
 
 /** Delegado que permite cambiar de proveedor de voz sin recrear el planificador. */
@@ -21,8 +21,8 @@ export class SwitchableSpeech implements SchedulerSpeech {
   listVoices(): Promise<Voice[]> {
     return this.#current.listVoices();
   }
-  speak(req: SpeechRequest, signal: AbortSignal) {
-    return this.#current.speak(req, signal);
+  speak(req: SpeechRequest, signal: AbortSignal, hooks?: SpeechHooks) {
+    return this.#current.speak(req, signal, hooks);
   }
   estimateDurationMs(text: string, rate: number, voiceId?: string): number {
     return this.#current.estimateDurationMs(text, rate, voiceId);

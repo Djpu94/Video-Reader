@@ -1,7 +1,8 @@
-import type { SpeechProvider, SpeechRequest, Voice } from '../contracts';
+import type { SpeechHooks, SpeechProvider, SpeechRequest, Voice } from '../contracts';
 import { abortError } from '../util/async';
 import { DurationEstimator } from './estimator';
 import { pickVoice, toVoice, usableSystemVoices } from './voices';
+import { wordAt } from './words';
 
 export class NoVoiceError extends Error {
   constructor(lang: string) {
@@ -60,7 +61,11 @@ export class SystemSpeechProvider implements SpeechProvider {
     return this.estimator.estimate(text, rate, voiceId);
   }
 
-  async speak(req: SpeechRequest, signal: AbortSignal): Promise<{ durationMs: number }> {
+  async speak(
+    req: SpeechRequest,
+    signal: AbortSignal,
+    hooks?: SpeechHooks,
+  ): Promise<{ durationMs: number }> {
     if (signal.aborted) throw abortError();
     await this.#voicesReady();
     if (signal.aborted) throw abortError();
@@ -73,6 +78,18 @@ export class SystemSpeechProvider implements SpeechProvider {
     utterance.rate = clamp(req.rate, 0.1, 10);
     utterance.pitch = clamp(req.pitch, 0, 2);
     utterance.volume = clamp(req.volume, 0, 1);
+    const { onWord } = hooks ?? {};
+    if (onWord) {
+      utterance.onboundary = (event) => {
+        if (event.name !== 'word') return;
+        // Algunas voces no dan charLength: se completa con la palabra del texto.
+        const word =
+          event.charLength > 0
+            ? { charIndex: event.charIndex, charLength: event.charLength }
+            : wordAt(req.text, event.charIndex);
+        if (word) onWord(word);
+      };
+    }
 
     return new Promise((resolve, reject) => {
       let startedAt: number | undefined;

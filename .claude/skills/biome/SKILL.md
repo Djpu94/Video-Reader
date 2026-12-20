@@ -10,6 +10,8 @@ description: Lint y formato con Biome 2.6 en Lee YouTube. Úsala al editar biome
 - Lint: preset `recommended` + `useImportType: error`, `noNonNullAssertion: error`,
   `noConsole: error` (permitidos `info`, `warn`, `error`, `debug`; **no** `log`).
 - `organizeImports` activo (assist). VCS con `.gitignore` (ignora `.output`, `.wxt`, `node_modules`).
+- `files.includes` excluye `.claude/**`: el formateador de Markdown inserta una línea en blanco
+  tras el `---` del frontmatter de las skills.
 - Comandos: `npx pnpm@10 lint` (= `biome check . && tsc --noEmit`) y `npx pnpm@10 lint:fix`.
 
 ## Reglas

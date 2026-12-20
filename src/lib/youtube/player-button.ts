@@ -11,27 +11,41 @@ export const PLAYER_BUTTON_ID = 'video-reader-button';
 const STYLE_ID = 'video-reader-player-style';
 const TOAST_ID = 'video-reader-toast';
 
+/**
+ * Colores sobre el reproductor de YouTube. tokens.css no se carga en la página de YouTube, así que
+ * aquí van fijos: blanco como los iconos nativos y el acento del tema oscuro (contraste ≥ 3:1 sobre
+ * la barra negra).
+ */
+const PLAYER_COLORS = {
+  icon: '#fff',
+  accent: '#f09a78',
+  overlay: 'rgba(28,28,28,.9)',
+  toast: 'rgba(28,28,28,.88)',
+} as const;
+
 // Encendido: altavoz relleno con ondas. Apagado: altavoz hueco tachado. Formas distintas, no
 // solo color, para distinguir el estado sin depender del color.
-const ICON_ON =
-  '<svg viewBox="0 0 36 36" width="100%" height="100%" aria-hidden="true" focusable="false">' +
-  '<path fill="#fff" d="M9 15v6h4.5l6 5V10l-6 5H9z"/>' +
-  '<path fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" d="M23 14.5a5 5 0 0 1 0 7M26 11.5a9 9 0 0 1 0 13"/>' +
-  '</svg>';
-const ICON_OFF =
-  '<svg viewBox="0 0 36 36" width="100%" height="100%" aria-hidden="true" focusable="false">' +
-  '<path fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" d="M10 16v4h4l5 4V12l-5 4h-4z"/>' +
-  '<path stroke="#fff" stroke-width="2.2" stroke-linecap="round" d="M23 15l6 6M29 15l-6 6"/>' +
-  '</svg>';
+const ICON_ON = [
+  `<svg viewBox="0 0 36 36" width="100%" height="100%" aria-hidden="true" focusable="false">`,
+  `<path fill="${PLAYER_COLORS.icon}" d="M9 15v6h4.5l6 5V10l-6 5H9z"/>`,
+  `<path fill="none" stroke="${PLAYER_COLORS.icon}" stroke-width="2.2" stroke-linecap="round" d="M23 14.5a5 5 0 0 1 0 7M26 11.5a9 9 0 0 1 0 13"/>`,
+  `</svg>`,
+].join('');
+const ICON_OFF = [
+  `<svg viewBox="0 0 36 36" width="100%" height="100%" aria-hidden="true" focusable="false">`,
+  `<path fill="none" stroke="${PLAYER_COLORS.icon}" stroke-width="2" stroke-linejoin="round" d="M10 16v4h4l5 4V12l-5 4h-4z"/>`,
+  `<path stroke="${PLAYER_COLORS.icon}" stroke-width="2.2" stroke-linecap="round" d="M23 15l6 6M29 15l-6 6"/>`,
+  `</svg>`,
+].join('');
 
 const CSS = `
 #${PLAYER_BUTTON_ID}{position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:top;width:48px;height:100%;padding:0 6px;border:none;background:none;cursor:pointer;opacity:.9}
 #${PLAYER_BUTTON_ID}:hover{opacity:1}
-#${PLAYER_BUTTON_ID}[aria-pressed="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:8px;height:3px;border-radius:2px;background:#f09a78}
-#${PLAYER_BUTTON_ID}:focus-visible{outline:3px solid #f09a78;outline-offset:-3px;border-radius:4px}
-#${PLAYER_BUTTON_ID} .vr-tip{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 9px;border-radius:4px;background:rgba(28,28,28,.9);color:#fff;font:500 13px/1.3 Roboto,Arial,sans-serif;pointer-events:none;opacity:0;transition:opacity .1s}
+#${PLAYER_BUTTON_ID}[aria-pressed="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:8px;height:3px;border-radius:2px;background:${PLAYER_COLORS.accent}}
+#${PLAYER_BUTTON_ID}:focus-visible{outline:3px solid ${PLAYER_COLORS.accent};outline-offset:-3px;border-radius:4px}
+#${PLAYER_BUTTON_ID} .vr-tip{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 9px;border-radius:4px;background:${PLAYER_COLORS.overlay};color:${PLAYER_COLORS.icon};font:500 13px/1.3 Roboto,Arial,sans-serif;pointer-events:none;opacity:0;transition:opacity .1s}
 #${PLAYER_BUTTON_ID}:hover .vr-tip,#${PLAYER_BUTTON_ID}:focus-visible .vr-tip{opacity:1}
-#${TOAST_ID}{position:absolute;top:12%;left:50%;transform:translateX(-50%);z-index:70;max-width:80%;padding:8px 14px;border-radius:6px;background:rgba(28,28,28,.88);color:#fff;font:500 15px/1.3 Roboto,Arial,sans-serif;pointer-events:none;opacity:0;transition:opacity .15s}
+#${TOAST_ID}{position:absolute;top:12%;left:50%;transform:translateX(-50%);z-index:70;max-width:80%;padding:8px 14px;border-radius:6px;background:${PLAYER_COLORS.toast};color:${PLAYER_COLORS.icon};font:500 15px/1.3 Roboto,Arial,sans-serif;pointer-events:none;opacity:0;transition:opacity .15s}
 #${TOAST_ID}.vr-show{opacity:1}
 @media (prefers-reduced-motion:reduce){#${PLAYER_BUTTON_ID} .vr-tip,#${TOAST_ID}{transition:none}}
 `;

@@ -1,6 +1,6 @@
 import type { Voice } from '../../contracts';
-import { languageName } from '../../i18n';
-import type { Settings } from '../../settings';
+import { languageLabel, languageName } from '../../i18n';
+import type { Settings } from '../../settings/schema';
 import { lookupByLang } from '../../speech/voices';
 
 /** "es-ES" → "es". Los ajustes de voz se guardan por idioma base. */
@@ -74,5 +74,5 @@ export function toggleFavorite(s: Settings, lang: string, id: string) {
 
 /** "Español (España)" para "es-ES". */
 export function voiceLanguage(v: Voice): string {
-  return languageName(v.lang).replace(/^./, (c) => c.toLocaleUpperCase('es'));
+  return languageLabel(v.lang);
 }

@@ -8,7 +8,7 @@ import {
 } from '../../youtube/player';
 import { normalizeText } from '../json3';
 import { UNKNOWN_LANG } from '../language';
-import { playerTracks } from './shared';
+import { playerTracks } from './track-loading';
 
 /*
  * Proveedor 3: lee los subtítulos que el reproductor pinta (.ytp-caption-segment) con un

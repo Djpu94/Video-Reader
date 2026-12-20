@@ -13,7 +13,10 @@ description: Uso de chrome.storage (sync/local/session) para ajustes y estado li
 | Flags de depuración (`fakeSpeech`, `fakeTranslation`) | `storage.local` | `src/lib/debug.ts` |
 | Traducciones, modelos de Bergamot | IndexedDB (Dexie) | `src/lib/translation/db.ts` |
 
-API pública: `getSettings()`, `updateSettings(patch)`, `resetSettings()`, `watchSettings(cb)`.
+API pública (`src/lib/settings/store.ts`): `getSettings()`, `updateSettings(patch)`,
+`resetSettings()`, `watchSettings(cb)`, `saveMigratedSettings()` (al instalar/actualizar).
+Rangos ajustables por la persona: `USER_RANGES` en `schema.ts` (popup, opciones y atajos).
+Importa del archivo concreto (`settings/schema`, `settings/store`, `settings/migrate`): no hay barrel.
 En UI: `useSettings()` (optimista, debounce, escrituras serializadas, `saveState`).
 
 ## Reglas

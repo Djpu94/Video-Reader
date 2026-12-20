@@ -1,4 +1,4 @@
-import type { Settings, SettingsPatch } from '../../settings';
+import type { Settings, SettingsPatch } from '../../settings/schema';
 import { TranslateControl } from './TranslateControl';
 import { useTranslationStatus } from './use-translation';
 

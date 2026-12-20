@@ -24,7 +24,7 @@ src/
     youtube.content.ts       content script, isolated world (router "content/*")
     youtube-main.content.ts  content script, MAIN world (puente postMessage)
     popup/                   popup (360 px): interruptor, estado, voz, velocidad, idioma
-    options/                 página de opciones: "Voz y lectura" y "Sincronización"
+    options/                 opciones: App (contenedor), OptionsView y una sección por archivo
     offscreen/               documento offscreen (aún no se crea en runtime)
   lib/
     contracts/   Cue, Track, Voice (Zod) e interfaces de proveedores

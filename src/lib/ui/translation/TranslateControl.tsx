@@ -1,5 +1,6 @@
-import { hasMessage, languageName, t } from '../../i18n';
+import { hasMessage, languageLabel, languageName, t } from '../../i18n';
 import { TARGET_LANGS } from '../../translation/langs';
+import { ProgressBar } from '../components/ProgressBar';
 import { Select } from '../components/Select';
 import { Switch } from '../components/Switch';
 import type { TranslationStatus } from './use-translation';
@@ -14,8 +15,6 @@ export interface TranslateControlProps {
   onTarget: (lang: string) => void;
   onDownload: () => void;
 }
-
-const cap = (s: string) => s.replace(/^./, (c) => c.toLocaleUpperCase('es'));
 
 function providerName(id: string): string {
   const key = `translate.provider.${id}`;
@@ -38,7 +37,7 @@ export function TranslateControl(props: TranslateControlProps) {
       <Select
         label={t('translate.target')}
         value={target}
-        options={TARGET_LANGS.map((l) => ({ value: l, label: cap(languageName(l)) }))}
+        options={TARGET_LANGS.map((l) => ({ value: l, label: languageLabel(l) }))}
         onChange={props.onTarget}
         testId="translate-target"
       />
@@ -96,16 +95,7 @@ function TranslateStatusLine({
             <p class="vr-hint">
               {t('translate.downloading', names)} {pct} %
             </p>
-            <div
-              class="vr-progress"
-              role="progressbar"
-              aria-label={t('translate.progressLabel', names)}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={pct}
-            >
-              <span style={{ width: `${pct}%` }} />
-            </div>
+            <ProgressBar value={status.progress} label={t('translate.progressLabel', names)} />
           </>
         );
       }

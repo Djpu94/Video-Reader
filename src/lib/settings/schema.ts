@@ -57,6 +57,24 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   translate: { enabled: false, target: 'es' },
 }) as Settings;
 
+/** Rango que la persona ajusta en la UI y con los atajos (más estrecho que el schema). */
+export interface UserRange {
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  /** Marcas etiquetadas bajo la barra. */
+  readonly ticks?: readonly number[];
+}
+
+/** Única fuente de los rangos de popup, opciones y atajos de teclado. */
+export const USER_RANGES = {
+  speed: { min: 0.5, max: 3, step: 0.1, ticks: [0.5, 1, 1.5, 2, 2.5, 3] },
+  pitch: { min: 0.5, max: 1.5, step: 0.1 },
+  volume: { min: 0, max: 1, step: 0.05 },
+  offsetMs: { min: -5_000, max: 5_000, step: 100, ticks: [-5_000, -2_500, 0, 2_500, 5_000] },
+  leadMs: { min: 0, max: 1_000, step: 50 },
+} as const satisfies Record<string, UserRange>;
+
 /** Cambio parcial: los objetos anidados (translate) también se pueden dar parcialmente. */
 export type SettingsPatch = Partial<Omit<Settings, 'schemaVersion' | 'translate'>> & {
   translate?: Partial<Settings['translate']>;

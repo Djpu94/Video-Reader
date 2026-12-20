@@ -3,8 +3,13 @@ import type { FitPolicy } from '../settings/schema';
 import { lookupByLang } from '../speech/voices';
 import { isAbortError } from '../util/async';
 import type { AdSignal, MediaLike } from './media';
-import { identityTransform, type TransformText } from './text';
 import { VolumeController } from './volume';
+
+/** Hook del pipeline de texto antes de hablar. Devolver '' hace que la frase no se lea. */
+export type TransformText = (cue: Cue) => string;
+
+/** Por ahora no hace nada; los filtros llegan en el prompt 8. */
+const identityTransform: TransformText = (cue) => cue.text;
 
 export interface SchedulerSettings {
   /** Multiplicador de velocidad de la voz elegido por el usuario. */

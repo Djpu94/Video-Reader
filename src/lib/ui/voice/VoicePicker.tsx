@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { Voice } from '../../contracts';
 import { t } from '../../i18n';
-import type { Settings } from '../../settings';
+import type { Settings } from '../../settings/schema';
 import { Modal } from '../components/Modal';
 import { chosenVoiceId, favoriteVoiceId } from './model';
 import { VoiceList } from './VoiceList';

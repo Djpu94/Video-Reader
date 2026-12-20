@@ -1,12 +1,13 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import type { SubtitlesState } from '@/lib/contracts';
 import { getDebugFlags } from '@/lib/debug';
-import { createRouter, sendMessage } from '@/lib/messaging/bus';
+import { createRouter, notify } from '@/lib/messaging/bus';
 import { createIsolatedBridge, createNonce } from '@/lib/messaging/page-bridge';
 import { jobId, runOffscreenJob } from '@/lib/offscreen/client';
 import { PlaybackController } from '@/lib/playback/controller';
 import { playerAdSignal } from '@/lib/playback/media';
-import { getSettings, type Settings, updateSettings, watchSettings } from '@/lib/settings';
+import type { Settings } from '@/lib/settings/schema';
+import { getSettings, updateSettings, watchSettings } from '@/lib/settings/store';
 import { FakeSpeechProvider } from '@/lib/speech/fake-speech';
 import { SwitchableSpeech } from '@/lib/speech/switchable';
 import { SystemSpeechProvider } from '@/lib/speech/system-speech';
@@ -43,7 +44,7 @@ export default defineContentScript({
       ads: playerAdSignal(document),
       requestFrame: (cb) => requestAnimationFrame(cb),
       cancelFrame: (id) => cancelAnimationFrame(id),
-      onState: (state) => sendMessage({ type: 'background/playback-state', state }).catch(() => {}),
+      onState: (state) => notify({ type: 'background/playback-state', state }),
       onSpeech: (e) =>
         console.debug(
           `[Lee YouTube voz] ${e.type} ${e.cue.id}${e.rate ? ` ×${e.rate.toFixed(2)}` : ''}: ${e.cue.text}`,
@@ -61,8 +62,8 @@ export default defineContentScript({
           { kind: 'translate', id: jobId('tr'), payload },
           {
             signal,
-            onChunk: (data) => {
-              const chunk = TranslateChunkSchema.safeParse(data);
+            onChunk: (raw) => {
+              const chunk = TranslateChunkSchema.safeParse(raw);
               if (chunk.success) onChunk(chunk.data);
             },
           },
@@ -82,7 +83,7 @@ export default defineContentScript({
             translator.clear();
             playback.clearCues(msg.state.videoId);
           }
-          sendMessage({ type: 'background/subtitles-state', state: msg.state }).catch(() => {});
+          notify({ type: 'background/subtitles-state', state: msg.state });
           break;
         case 'main/cues':
           translator.push(msg);
@@ -109,6 +110,7 @@ export default defineContentScript({
         const video = findVideo();
         if (!video) return { paused: null };
         if (video.paused) {
+          // Si el navegador bloquea play() sin gesto, el vídeo sigue en pausa: no hay nada que hacer.
           video.play().catch(() => {});
           return { paused: false };
         }
@@ -149,9 +151,7 @@ export default defineContentScript({
       if (id) console.info(`Lee YouTube: listo en ${id}`);
       const type = first ? 'background/content-ready' : 'background/video-changed';
       first = false;
-      sendMessage({ type, videoId: id, url }).catch((error: unknown) =>
-        console.debug('[Lee YouTube] SW no disponible', error),
-      );
+      notify({ type, videoId: id, url });
     });
 
     ctx.onInvalidated(() => {

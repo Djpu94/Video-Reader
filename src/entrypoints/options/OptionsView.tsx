@@ -1,0 +1,116 @@
+import type { Voice } from '@/lib/contracts';
+import { type MessageKey, t } from '@/lib/i18n';
+import type { Settings, SettingsPatch } from '@/lib/settings/schema';
+import type { SaveState, UpdateOptions } from '@/lib/ui/use-settings';
+import { SyncSection } from './SyncSection';
+import { TranslationOptions } from './TranslationOptions';
+import { VoiceSection } from './VoiceSection';
+
+const SECTIONS = [
+  ['voz', 'options.voice'],
+  ['sync', 'options.sync'],
+  ['traduccion', 'options.translate'],
+] as const satisfies readonly (readonly [string, MessageKey])[];
+
+export type Section = (typeof SECTIONS)[number][0];
+
+export function isSection(id: string): id is Section {
+  return SECTIONS.some(([section]) => section === id);
+}
+
+/** Un atajo de teclado tal como lo tiene registrado Chrome. */
+export interface Shortcut {
+  name: string;
+  description: string;
+  /** Vacío si la persona lo quitó. */
+  shortcut: string;
+}
+
+export interface OptionsViewProps {
+  section: Section;
+  settings: Settings | null;
+  voices: readonly Voice[] | null;
+  shortcuts: readonly Shortcut[] | null;
+  saveState: SaveState;
+  onUpdate: (patch: SettingsPatch, opts?: UpdateOptions) => void;
+  onSample: (voice: Voice) => void;
+  onChangeShortcuts: () => void;
+}
+
+/** Lo que reciben todas las secciones. */
+export interface SectionProps {
+  settings: Settings;
+  onUpdate: OptionsViewProps['onUpdate'];
+}
+
+/** Página de opciones sin efectos: navegación lateral, estado de guardado y la sección activa. */
+export function OptionsView(props: OptionsViewProps) {
+  return (
+    <div class="opt-layout">
+      <aside class="opt-side">
+        <p class="opt-brand">{t('app.name')}</p>
+        <nav aria-label={t('options.nav')}>
+          <ul>
+            {SECTIONS.map(([id, label]) => (
+              <li key={id}>
+                <a href={`#${id}`} aria-current={props.section === id ? 'page' : undefined}>
+                  {t(label)}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </aside>
+      <main class="opt-main">
+        <header class="opt-header">
+          <h1>{t('options.title')}</h1>
+          <SaveIndicator state={props.saveState} />
+        </header>
+        {props.settings && <ActiveSection {...props} settings={props.settings} />}
+      </main>
+    </div>
+  );
+}
+
+function ActiveSection(props: OptionsViewProps & { settings: Settings }) {
+  const { settings, onUpdate } = props;
+  switch (props.section) {
+    case 'voz':
+      return (
+        <VoiceSection
+          settings={settings}
+          voices={props.voices}
+          onUpdate={onUpdate}
+          onSample={props.onSample}
+        />
+      );
+    case 'sync':
+      return (
+        <SyncSection
+          settings={settings}
+          shortcuts={props.shortcuts}
+          onUpdate={onUpdate}
+          onChangeShortcuts={props.onChangeShortcuts}
+        />
+      );
+    case 'traduccion':
+      return <TranslationOptions settings={settings} onUpdate={onUpdate} />;
+  }
+}
+
+const SAVE_LABELS: Record<SaveState, MessageKey | null> = {
+  idle: null,
+  saving: 'options.saving',
+  saved: 'options.saved',
+  error: 'options.saveError',
+};
+
+function SaveIndicator({ state }: { state: SaveState }) {
+  const label = SAVE_LABELS[state];
+  return (
+    <p class={`opt-save opt-save-${state}`} role="status" data-testid="save-state">
+      {state === 'saved' && <span aria-hidden="true">✓ </span>}
+      {label ? t(label) : ''}
+    </p>
+  );
+}

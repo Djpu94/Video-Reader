@@ -7,8 +7,11 @@ description: Convenciones de componentes, hooks y estado en Preact 11 para popup
 
 ## Estructura vigente
 
-- **Vista pura + contenedor**: `PopupView.tsx` recibe todo por props (testeable sin navegador);
-  `App.tsx` conecta hooks (`useSettings`, `useTabState`) y pasa props. Repite el patrón.
+- **Vista pura + contenedor**: `PopupView.tsx` / `OptionsView.tsx` reciben todo por props
+  (testeables sin navegador); `App.tsx` conecta hooks (`useSettings`, `useTabState`,
+  `useShortcuts`) y pasa props y callbacks. Repite el patrón.
+- Vistas largas → subcomponentes privados con nombre en el mismo archivo (`NowPlaying`,
+  `MoreSettings` en el popup) o una sección por archivo (`options/VoiceSection.tsx`).
 - Componentes compartidos en `src/lib/ui/components/` (`Switch`, `Slider`, `Select`, `Chip`,
   `StatusPill`, `Toast`, `Notice`, `Modal`). Úsalos antes de crear otro.
 - Features de UI agrupadas por dominio: `src/lib/ui/voice/`, `src/lib/ui/translation/`.
@@ -30,6 +33,8 @@ description: Convenciones de componentes, hooks y estado en Preact 11 para popup
   (`deriveStatus(tabState, settings)` en `src/lib/ui/status.ts`).
 - Estado compartido de ajustes → `useSettings` (escrituras optimistas, debounce, `saveState`).
   Estado de la pestaña → `useTabState`. Eventos del bus `ui/*` → `onUiMessage(type, cb)`.
+- Barras deslizantes de ajustes → `{...USER_RANGES.speed}` + `{...sliderHandlers('speed', onUpdate)}`
+  (`use-settings.ts`): mismo rango y misma escritura diferida en popup y opciones.
 - No hay `@preact/signals` en el proyecto: no lo añadas sin un caso que los hooks no resuelvan.
 - No crees stores globales para estado que vive solo en una pantalla.
 

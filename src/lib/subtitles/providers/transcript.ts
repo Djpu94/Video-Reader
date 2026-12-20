@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import type { Cue, CueSource, SubtitleProvider, Track } from '../../contracts';
 import type { YtWindow } from '../../youtube/player';
-import { collectByKey } from '../deep';
 import { normalizeText } from '../json3';
 import { textOf } from '../tracks';
-import { EmptySubtitlesError, finishCues, playerTracks } from './shared';
+import { EmptySubtitlesError, finishCues, playerTracks } from './track-loading';
 
 /*
  * Proveedor 2: el panel "Mostrar transcripción" de YouTube. Llama a la API interna
@@ -72,13 +71,13 @@ export function buildTranscriptParams(videoId: string): string {
 
 /** Busca `getTranscriptEndpoint.params` en los datos de la página del vídeo actual. */
 export function findTranscriptParams(videoId: string, sources: unknown[]): string | undefined {
-  for (const data of sources) {
-    if (!data) continue;
-    const ids = collectByKey(data, 'currentVideoEndpoint', 3)
+  for (const pageData of sources) {
+    if (!pageData) continue;
+    const ids = collectByKey(pageData, 'currentVideoEndpoint', 3)
       .flatMap((e) => collectByKey(e, 'videoId', 1))
       .filter((v) => typeof v === 'string');
     if (ids.length && !ids.includes(videoId)) continue; // datos de otro vídeo (navegación SPA)
-    for (const endpoint of collectByKey(data, 'getTranscriptEndpoint', 5)) {
+    for (const endpoint of collectByKey(pageData, 'getTranscriptEndpoint', 5)) {
       const params = (endpoint as { params?: unknown } | null)?.params;
       if (typeof params === 'string' && params) return params;
     }
@@ -129,15 +128,15 @@ export function createTranscriptProvider(opts: TranscriptProviderOptions = {}): 
     if (clientName !== undefined) headers['x-youtube-client-name'] = String(clientName);
     if (clientVersion !== undefined) headers['x-youtube-client-version'] = String(clientVersion);
     if (typeof visitor === 'string') headers['x-goog-visitor-id'] = visitor;
-    const res = await win.fetch(url, {
+    const response = await win.fetch(url, {
       method: 'POST',
       credentials: 'same-origin',
       headers,
       body: JSON.stringify({ context, params }),
       ...(signal ? { signal } : {}),
     });
-    if (!res.ok) throw new Error(`get_transcript respondió ${res.status}`);
-    return res.json();
+    if (!response.ok) throw new Error(`get_transcript respondió ${response.status}`);
+    return response.json();
   };
 
   return {
@@ -173,4 +172,28 @@ export function createTranscriptProvider(opts: TranscriptProviderOptions = {}): 
       return { mode: 'complete', cues: finishCues(cues, track) };
     },
   };
+}
+
+/** Recorre `root` (sin ciclos) y devuelve todos los valores de la propiedad `key`. */
+function collectByKey(root: unknown, key: string, limit = 10_000): unknown[] {
+  const out: unknown[] = [];
+  const stack: unknown[] = [root];
+  const seen = new Set<object>();
+  let visited = 0;
+  while (stack.length && visited++ < 200_000) {
+    const node = stack.pop();
+    if (typeof node !== 'object' || node === null || seen.has(node)) continue;
+    seen.add(node);
+    if (Array.isArray(node)) {
+      for (let i = node.length - 1; i >= 0; i--) stack.push(node[i]);
+      continue;
+    }
+    for (const [k, v] of Object.entries(node)) {
+      if (k === key) {
+        out.push(v);
+        if (out.length >= limit) return out;
+      } else stack.push(v);
+    }
+  }
+  return out;
 }

@@ -53,11 +53,11 @@ export async function playSample(
   voiceId: string | undefined,
   opts: { speed: number; pitch: number; volume: number },
 ): Promise<void> {
-  const p = getProvider();
-  if (!p) throw new Error('speechSynthesis no disponible');
   current?.abort();
   const controller = new AbortController();
   current = controller;
+  const p = getProvider();
+  if (!p) throw new Error('speechSynthesis no disponible');
   try {
     await p.speak(
       {

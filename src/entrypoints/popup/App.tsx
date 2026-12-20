@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import type { Voice } from '@/lib/contracts';
 import { t } from '@/lib/i18n';
-import { sendToTab } from '@/lib/messaging/bus';
+import { notifyTab, sendToTab } from '@/lib/messaging/bus';
 import { Toast, useToast } from '@/lib/ui/components';
 import { TranslateSection } from '@/lib/ui/translation/TranslateSection';
 import { useSettings } from '@/lib/ui/use-settings';
@@ -10,7 +10,7 @@ import { useTabState } from '@/lib/ui/use-tab-state';
 import { chooseVoice, toggleFavorite } from '@/lib/ui/voice/model';
 import { autoVoiceId, playSample, useVoices } from '@/lib/ui/voice/use-voices';
 import { VoicePicker } from '@/lib/ui/voice/VoicePicker';
-import { PopupView, type QuickLink, readingLang } from './PopupView';
+import { PopupView, type QuickLink, readingLang, trackLanguage } from './PopupView';
 
 const LINKS: Record<QuickLink, string> = {
   voice: browser.runtime.getURL('/options.html#voz'),
@@ -25,8 +25,7 @@ export function App() {
   const toast = useToast();
   const [pickerLang, setPickerLang] = useState<string | null>(null);
   const lang = readingLang(tab.subtitles);
-  const trackLang = tab.subtitles?.track?.lang;
-  const sourceLang = trackLang && trackLang !== 'und' ? trackLang : null;
+  const hasSubtitles = tab.subtitles?.status === 'ready' && Boolean(tab.videoId);
 
   const sample = (voice: Voice | undefined, sampleLang: string) => {
     if (!settings) return;
@@ -45,11 +44,12 @@ export function App() {
         onUpdate={(patch, opts) => void update(patch, opts)}
         onEnableCc={async () => {
           if (tab.tabId == null) return;
+          // El aviso del popup se actualiza solo con el nuevo estado; un fallo aquí no se muestra.
           await sendToTab(tab.tabId, { type: 'content/enable-cc' }).catch(() => {});
         }}
         onSelectTrack={(trackId) => {
           if (tab.tabId == null) return;
-          void sendToTab(tab.tabId, { type: 'content/select-track', trackId }).catch(() => {});
+          notifyTab(tab.tabId, { type: 'content/select-track', trackId });
         }}
         onSample={sample}
         onOpenVoicePicker={setPickerLang}
@@ -58,7 +58,7 @@ export function App() {
             <TranslateSection
               settings={settings}
               update={(patch) => void update(patch)}
-              from={tab.subtitles?.status === 'ready' && tab.videoId ? sourceLang : null}
+              from={hasSubtitles ? trackLanguage(tab.subtitles) : null}
             />
           )
         }

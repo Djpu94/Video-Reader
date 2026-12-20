@@ -1,6 +1,6 @@
 import { useId } from 'preact/hooks';
 import type { Voice } from '../../contracts';
-import { languageName, t } from '../../i18n';
+import { languageLabel, languageName, t } from '../../i18n';
 import { Select } from '../components/Select';
 import { baseLang, languagesOf, voiceLanguage, voicesFor } from './model';
 
@@ -14,8 +14,6 @@ export interface VoiceListProps {
   onToggleFavorite: (voice: Voice) => void;
   onSample: (voice: Voice) => void;
 }
-
-const capitalize = (s: string) => s.replace(/^./, (c) => c.toLocaleUpperCase('es'));
 
 /**
  * Lista de voces con filtro de idioma: elegir (radio), oír una muestra y marcar favorita.
@@ -42,7 +40,7 @@ export function VoiceList({
       <Select
         label={t('voice.picker.language')}
         value={baseLang(lang)}
-        options={languages.map((l) => ({ value: l, label: capitalize(languageName(l)) }))}
+        options={languages.map((l) => ({ value: l, label: languageLabel(l) }))}
         onChange={onLangChange}
         testId="voice-language"
       />

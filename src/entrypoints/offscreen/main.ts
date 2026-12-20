@@ -1,5 +1,5 @@
 import { browser } from 'wxt/browser';
-import { createRouter, sendMessage } from '@/lib/messaging/bus';
+import { createRouter, notify } from '@/lib/messaging/bus';
 import { OFFSCREEN_PORT, type PortLike } from '@/lib/offscreen/jobs';
 import { createJobServer } from '@/lib/offscreen/server';
 import { WorkerBergamotEngine } from '@/lib/translation/bergamot/engine';
@@ -35,8 +35,7 @@ const providers = fake
 const service = new TranslationService({
   providers,
   cache: new TranslationCache(db),
-  onProgress: (progress) =>
-    void sendMessage({ type: 'ui/translation-progress', progress }).catch(() => {}),
+  onProgress: (progress) => notify({ type: 'ui/translation-progress', progress }),
   logger: console,
 });
 
@@ -61,10 +60,7 @@ const serve = createJobServer(
     logger: console,
     onActiveChange: (active) => {
       if (active > 0 && !keepalive) {
-        keepalive = setInterval(
-          () => void sendMessage({ type: 'background/keepalive' }).catch(() => {}),
-          20_000,
-        );
+        keepalive = setInterval(() => notify({ type: 'background/keepalive' }), 20_000);
       } else if (active === 0) {
         clearInterval(keepalive);
         keepalive = undefined;

@@ -1,0 +1,82 @@
+import { useState } from 'preact/hooks';
+import type { Voice } from '@/lib/contracts';
+import { formatPercent, formatPitch, formatSpeed, t } from '@/lib/i18n';
+import { USER_RANGES } from '@/lib/settings/schema';
+import { Slider, Switch } from '@/lib/ui/components';
+import { sliderHandlers } from '@/lib/ui/use-settings';
+import { chooseVoice, chosenVoiceId, favoriteVoiceId, toggleFavorite } from '@/lib/ui/voice/model';
+import { VoiceList } from '@/lib/ui/voice/VoiceList';
+import type { SectionProps } from './OptionsView';
+
+interface Props extends SectionProps {
+  voices: readonly Voice[] | null;
+  onSample: (voice: Voice) => void;
+}
+
+/** "Voz y lectura": voces por idioma, velocidad, tono, volumen, ducking y doblaje. */
+export function VoiceSection({ settings, voices, onUpdate, onSample }: Props) {
+  const [lang, setLang] = useState('es');
+  const favoriteId = favoriteVoiceId(settings, lang);
+
+  return (
+    <section class="opt-section" aria-labelledby="sec-voz">
+      <h2 id="sec-voz">{t('options.voice')}</h2>
+      <p class="opt-intro">{t('options.voice.intro')}</p>
+
+      <div class="vr-card opt-card">
+        <h3>{t('options.voices')}</h3>
+        {voices === null ? (
+          <p class="vr-voice-empty">{t('voice.loading')}</p>
+        ) : (
+          <VoiceList
+            voices={voices}
+            lang={lang}
+            onLangChange={setLang}
+            chosenId={chosenVoiceId(settings, lang) ?? favoriteId}
+            favoriteId={favoriteId}
+            onChoose={(voice) => onUpdate(chooseVoice(settings, lang, voice.id))}
+            onToggleFavorite={(voice) => onUpdate(toggleFavorite(settings, lang, voice.id))}
+            onSample={onSample}
+          />
+        )}
+      </div>
+
+      <div class="vr-card opt-card">
+        <h3>{t('options.reading')}</h3>
+        <Slider
+          label={t('speed.label')}
+          value={settings.speed}
+          {...USER_RANGES.speed}
+          format={formatSpeed}
+          {...sliderHandlers('speed', onUpdate)}
+        />
+        <Slider
+          label={t('pitch.label')}
+          value={settings.pitch}
+          {...USER_RANGES.pitch}
+          format={formatPitch}
+          {...sliderHandlers('pitch', onUpdate)}
+        />
+        <Slider
+          label={t('volume.label')}
+          value={settings.volume}
+          {...USER_RANGES.volume}
+          format={formatPercent}
+          {...sliderHandlers('volume', onUpdate)}
+        />
+        <Switch
+          label={t('ducking.label')}
+          description={t('ducking.hint')}
+          checked={settings.ducking}
+          onChange={(ducking) => onUpdate({ ducking })}
+        />
+        <Switch
+          label={t('dubbing.label')}
+          description={t('dubbing.hint')}
+          checked={settings.dubbing}
+          onChange={(dubbing) => onUpdate({ dubbing })}
+        />
+      </div>
+    </section>
+  );
+}

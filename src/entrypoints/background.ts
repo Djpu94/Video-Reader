@@ -1,13 +1,13 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
-import { isCommandName, nextSpeed } from '@/lib/commands';
+import { type CommandName, isCommandName, runCommand } from '@/lib/commands';
 import { getDebugFlags } from '@/lib/debug';
-import { formatSpeed, t } from '@/lib/i18n';
-import { createRouter, sendMessage, sendToTab } from '@/lib/messaging/bus';
+import { createRouter, notify, notifyTab, type Sender, sendToTab } from '@/lib/messaging/bus';
 import { CLIENT_PORT, type PortLike } from '@/lib/offscreen/jobs';
 import { offscreenCreator, relayJob } from '@/lib/offscreen/relay';
-import { getSettings, migrateSettings, SETTINGS_STORAGE_KEY, updateSettings } from '@/lib/settings';
+import { getSettings, saveMigratedSettings, updateSettings } from '@/lib/settings/store';
 
+/** Service worker: reenvía estado a la UI, enruta trabajos al offscreen y ejecuta atajos. */
 export default defineBackground({
   type: 'module',
   main() {
@@ -18,25 +18,15 @@ export default defineBackground({
         return { tabId };
       },
       'background/video-changed': ({ videoId }, sender) => {
-        const tabId = sender.tab?.id;
-        if (tabId !== undefined) {
-          // Difusión a popup/opciones; si no hay ninguna abierta, el rechazo es normal.
-          sendMessage({ type: 'ui/tab-video-changed', tabId, videoId }).catch(() => {});
-        }
+        withTabId(sender, (tabId) => notify({ type: 'ui/tab-video-changed', tabId, videoId }));
         return null;
       },
       'background/subtitles-state': ({ state }, sender) => {
-        const tabId = sender.tab?.id;
-        if (tabId !== undefined) {
-          sendMessage({ type: 'ui/subtitles-state', tabId, state }).catch(() => {});
-        }
+        withTabId(sender, (tabId) => notify({ type: 'ui/subtitles-state', tabId, state }));
         return null;
       },
       'background/playback-state': ({ state }, sender) => {
-        const tabId = sender.tab?.id;
-        if (tabId !== undefined) {
-          sendMessage({ type: 'ui/playback-state', tabId, state }).catch(() => {});
-        }
+        withTabId(sender, (tabId) => notify({ type: 'ui/playback-state', tabId, state }));
         return null;
       },
       'background/keepalive': () => null,
@@ -63,56 +53,40 @@ export default defineBackground({
 
     // Atajos de teclado. El aviso aparece sobre el vídeo de la pestaña (si es YouTube).
     browser.commands.onCommand.addListener((command, tab) => {
-      if (isCommandName(command)) void runCommand(command, tab?.id);
+      if (isCommandName(command)) void runShortcut(command, tab?.id);
     });
 
-    // Al instalar/actualizar, guardar los settings ya migrados (aplica migraciones de esquema).
-    browser.runtime.onInstalled.addListener(async () => {
-      const stored = await browser.storage.sync.get(SETTINGS_STORAGE_KEY);
-      await browser.storage.sync.set({
-        [SETTINGS_STORAGE_KEY]: migrateSettings(stored[SETTINGS_STORAGE_KEY]),
-      });
-    });
+    // Al instalar o actualizar, guardar los settings ya migrados.
+    browser.runtime.onInstalled.addListener(() => void saveMigratedSettings());
   },
 });
+
+/** La difusión a la UI solo tiene sentido si el mensaje vino de una pestaña. */
+function withTabId(sender: Sender, send: (tabId: number) => void): void {
+  const tabId = sender.tab?.id;
+  if (tabId !== undefined) send(tabId);
+}
 
 async function activeTabId(): Promise<number | undefined> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   return tab?.id;
 }
 
-function announce(tabId: number | undefined, text: string) {
-  if (tabId === undefined) return;
-  sendToTab(tabId, { type: 'content/announce', text }).catch(() => {}); // no es YouTube
-}
-
-async function runCommand(
-  command: 'toggle-reading' | 'toggle-pause' | 'speed-up' | 'speed-down',
-  fromTab: number | undefined,
-): Promise<void> {
-  const tabId = fromTab ?? (await activeTabId());
+async function runShortcut(command: CommandName, fromTabId: number | undefined): Promise<void> {
+  const tabId = fromTabId ?? (await activeTabId());
   try {
-    switch (command) {
-      case 'toggle-reading': {
-        const { enabled } = await updateSettings({ enabled: !(await getSettings()).enabled });
-        announce(tabId, t(enabled ? 'announce.on' : 'announce.off'));
-        break;
-      }
-      case 'speed-up':
-      case 'speed-down': {
-        const current = await getSettings();
-        const speed = nextSpeed(current.speed, command === 'speed-up' ? 1 : -1);
-        if (speed !== current.speed) await updateSettings({ speed });
-        announce(tabId, t('announce.speed', { value: formatSpeed(speed) }));
-        break;
-      }
-      case 'toggle-pause': {
-        if (tabId === undefined) return;
+    await runCommand(command, {
+      getSettings,
+      updateSettings,
+      togglePause: async () => {
+        if (tabId === undefined) return null;
         const { paused } = await sendToTab(tabId, { type: 'content/toggle-pause' });
-        if (paused !== null) announce(tabId, t(paused ? 'announce.paused' : 'announce.playing'));
-        break;
-      }
-    }
+        return paused;
+      },
+      announce: (text) => {
+        if (tabId !== undefined) notifyTab(tabId, { type: 'content/announce', text });
+      },
+    });
   } catch (error) {
     console.debug('[Lee YouTube SW] atajo sin efecto', command, error);
   }
@@ -129,9 +103,9 @@ const ensureOffscreen = offscreenCreator({
     return contexts.length > 0;
   },
   createDocument: async () => {
-    const fake = (await getDebugFlags()).fakeTranslation;
+    const { fakeTranslation } = await getDebugFlags();
     await browser.offscreen.createDocument({
-      url: browser.runtime.getURL(fake ? `${OFFSCREEN_URL}?fake=1` : OFFSCREEN_URL),
+      url: browser.runtime.getURL(fakeTranslation ? `${OFFSCREEN_URL}?fake=1` : OFFSCREEN_URL),
       reasons: [browser.offscreen.Reason.WORKERS],
       justification: 'Traducción local de subtítulos (Translator API o Bergamot en un worker WASM)',
     });

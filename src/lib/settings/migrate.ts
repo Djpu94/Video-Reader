@@ -23,6 +23,13 @@ const MIGRATIONS: Record<number, (raw: Raw) => Raw> = {
     ...raw,
     schemaVersion: 2,
   }),
+  // v3 (prompt 11): leer siempre en el idioma de la persona. Se activa la traducción (solo
+  // traduce si los subtítulos están en otro idioma); el idioma elegido se respeta.
+  3: (raw) => ({
+    ...raw,
+    translate: { ...(isRecord(raw.translate) ? raw.translate : {}), enabled: true },
+    schemaVersion: 3,
+  }),
 };
 
 /** En listas y mapas solo se descarta lo inválido: una regla rota no borra las demás. */

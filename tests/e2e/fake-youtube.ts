@@ -126,8 +126,9 @@ function playerHtml(opts: FakeYouTubeOptions): string {
   function requestTrack() {
     if (!track) return;
     const kind = track.kind === 'asr' ? '&kind=asr' : '';
+    const tlang = track.translationLanguage ? '&tlang=' + track.translationLanguage.languageCode : '';
     const xhr = new XMLHttpRequest();
-    xhr.open('GET', '/api/timedtext?v=' + PR.videoDetails.videoId + '&lang=' + track.languageCode + kind + '&fmt=json3&pot=FAKE_TOKEN');
+    xhr.open('GET', '/api/timedtext?v=' + PR.videoDetails.videoId + '&lang=' + track.languageCode + kind + tlang + '&fmt=json3&pot=FAKE_TOKEN');
     xhr.send();
   }
   button.addEventListener('click', () => {
@@ -184,10 +185,14 @@ export async function mockYouTube(context: BrowserContext, opts: FakeYouTubeOpti
     hits.timedtext++;
     const url = new URL(route.request().url());
     const auto = url.searchParams.get('kind') === 'asr';
+    // Traducción automática de YouTube (tlang): el mismo texto con el idioma delante.
+    const tlang = url.searchParams.get('tlang');
+    const translate = (json: string) =>
+      tlang ? json.replace(/"utf8":\s*"(?!\\n)/g, (m) => `${m}[${tlang}] `) : json;
     const body =
       opts.timedtext === false || url.searchParams.get('lang') !== 'en'
         ? '' // lo que devuelve YouTube sin token válido
-        : manualOrAuto(auto);
+        : translate(manualOrAuto(auto));
     return route.fulfill({ status: 200, contentType: 'application/json', body });
   });
   await context.route('https://www.youtube.com/youtubei/v1/get_transcript**', (route) => {

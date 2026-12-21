@@ -1,11 +1,11 @@
 import { useState } from 'preact/hooks';
-import { languageLabel, t } from '@/lib/i18n';
+import { languageOptions, t } from '@/lib/i18n';
 import { TARGET_LANGS } from '@/lib/translation/langs';
 import { Select } from '@/lib/ui/components';
 import { TranslateSection } from '@/lib/ui/translation/TranslateSection';
 import type { SectionProps } from './OptionsView';
 
-const SOURCE_OPTIONS = TARGET_LANGS.map((lang) => ({ value: lang, label: languageLabel(lang) }));
+const SOURCE_OPTIONS = languageOptions(TARGET_LANGS);
 
 /** "Traducción": idioma de origen para preparar descargas y el control "Traducir a…". */
 export function TranslationOptions({ settings, onUpdate }: SectionProps) {

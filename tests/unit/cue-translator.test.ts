@@ -27,7 +27,7 @@ interface Job {
   reject: (e: Error) => void;
 }
 
-function setup() {
+function setup(onUnavailable?: (info: { videoId: string; from: string; to: string }) => void) {
   const jobs: Job[] = [];
   const translate: TranslateFn = (req, onChunk) =>
     new Promise<void>((resolve, reject) => jobs.push({ req, onChunk, resolve, reject }));
@@ -38,6 +38,7 @@ function setup() {
     output: out,
     getTimeMs: () => time,
     intervalMs: 1_000,
+    ...(onUnavailable ? { onUnavailable } : {}),
   });
   const answer = (job: Job, ids = job.req.cues.map((c) => c.id)) => {
     job.onChunk({
@@ -141,6 +142,36 @@ describe('CueTranslator', () => {
     jobs[0]?.onChunk({ kind: 'unsupported', from: 'en', to: 'es' });
     expect(out.setCues).toHaveBeenLastCalledWith(complete());
     expect(tr.isPending(CUES[0] as Cue)).toBe(false);
+  });
+
+  it('sin traducción local avisa para usar otra fuente (la de YouTube)', () => {
+    const onUnavailable = vi.fn();
+    const { tr, jobs } = setup(onUnavailable);
+    tr.setTarget('es');
+    tr.push(complete());
+    jobs[0]?.onChunk({ kind: 'unsupported', from: 'en', to: 'es' });
+    expect(onUnavailable).toHaveBeenCalledWith({
+      videoId: complete().videoId,
+      from: 'en',
+      to: 'es',
+    });
+  });
+
+  it('si no se traduce ni una frase también avisa; si ya tradujo alguna, no', () => {
+    const onUnavailable = vi.fn();
+    const { tr, jobs, answer } = setup(onUnavailable);
+    tr.setTarget('es');
+    tr.push(complete());
+    const [job] = jobs;
+    if (!job) throw new Error('sin trabajo');
+    const [first, ...rest] = job.req.cues;
+    answer(job, first ? [first.id] : []);
+    job.onChunk({ kind: 'failed', ids: rest.map((c) => c.id), reason: 'x' });
+    expect(onUnavailable).not.toHaveBeenCalled();
+
+    tr.push(complete());
+    jobs.at(-1)?.onChunk({ kind: 'failed', ids: ['c0', 'c1'], reason: 'x' });
+    expect(onUnavailable).toHaveBeenCalledTimes(1);
   });
 
   it('cambiar de idioma destino reaplica; apagar vuelve a las originales', () => {

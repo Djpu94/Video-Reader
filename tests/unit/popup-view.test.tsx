@@ -131,9 +131,20 @@ describe('PopupView: controles', () => {
     expect(props.onUpdate).toHaveBeenLastCalledWith({ speed: 1.6 });
   });
 
+  it('con traducción, la voz es la del idioma de la persona', () => {
+    const props = setup({ settings: settings({ translate: { enabled: true, target: 'fr' } }) });
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar voz' }));
+    expect(props.onOpenVoicePicker).toHaveBeenCalledWith('fr');
+  });
+
   it('voz: muestra la elegida con favorita y "Oír" la reproduce', () => {
+    // Sin traducción se lee en el idioma de la pista (inglés).
     const props = setup({
-      settings: settings({ voiceByLang: { en: 'v-dan' }, favoriteVoiceByLang: { en: 'v-dan' } }),
+      settings: settings({
+        voiceByLang: { en: 'v-dan' },
+        favoriteVoiceByLang: { en: 'v-dan' },
+        translate: { enabled: false, target: 'es' },
+      }),
     });
     const card = screen.getByTestId('voice-card');
     expect(card.textContent).toContain('Daniel');
@@ -145,7 +156,7 @@ describe('PopupView: controles', () => {
   });
 
   it('sin voces para el idioma: lo dice', () => {
-    setup({ voices: [] });
+    setup({ voices: [], settings: settings({ translate: { enabled: false, target: 'es' } }) });
     expect(screen.getByTestId('voice-none').textContent).toContain(
       'No hay voces instaladas para inglés',
     );

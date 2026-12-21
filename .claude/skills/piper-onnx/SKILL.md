@@ -7,6 +7,11 @@ description: Voz neuronal local con Piper (VITS) + onnxruntime-web (WASM) en el 
 
 > **Estado: implementado (prompt 6).** Código en `src/lib/speech/neural/`. Verifica nombres antes
 > de citarlos.
+>
+> **Kokoro-82M (prompt 11):** `kokoro.ts` reutiliza el eSpeak de Piper (ids de Piper → IPA →
+> vocabulario de Kokoro) y `KokoroVoice` implementa `NeuralVoice` con la misma `SynthesisQueue`.
+> El modelo q8 (92 MB) se comparte entre voces; cada voz es un `.bin` de estilos 510×256. Va en
+> WASM multihilo (COOP/COEP en el manifest, ORT servido desde `/ort/`); WebGPU no compensa.
 
 ## Encaje en la arquitectura
 

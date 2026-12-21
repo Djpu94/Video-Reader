@@ -1,4 +1,4 @@
-import { hasMessage, languageLabel, languageName, t } from '../../i18n';
+import { hasMessage, languageName, languageOptions, t } from '../../i18n';
 import { TARGET_LANGS } from '../../translation/langs';
 import { ProgressBar } from '../components/ProgressBar';
 import { Select } from '../components/Select';
@@ -15,6 +15,8 @@ export interface TranslateControlProps {
   onTarget: (lang: string) => void;
   onDownload: () => void;
 }
+
+const TARGET_OPTIONS = languageOptions(TARGET_LANGS);
 
 function providerName(id: string): string {
   const key = `translate.provider.${id}`;
@@ -37,7 +39,7 @@ export function TranslateControl(props: TranslateControlProps) {
       <Select
         label={t('translate.target')}
         value={target}
-        options={TARGET_LANGS.map((l) => ({ value: l, label: languageLabel(l) }))}
+        options={TARGET_OPTIONS}
         onChange={props.onTarget}
         testId="translate-target"
       />

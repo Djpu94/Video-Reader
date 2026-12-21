@@ -487,3 +487,37 @@ Nueva identidad y sistema visual a partir de las láminas «Vozía · Sistema de
 - **Fuera de este cambio:** la «Prueba Premium» de las láminas (popup, opciones y bienvenida) no se
   muestra: necesita licencias y pago reales (skill `paddle-licensing`) y un botón sin función
   sería engañoso. Tampoco se añadió la búsqueda del selector de voces ni el «Usar a…» diferido.
+
+## Idioma de la persona y doblaje con Kokoro (prompt 11)
+
+- **Solo con la lectura activada:** apagada (o con «Leer solo con CC» y CC apagado) no se buscan
+  subtítulos: no se enciende CC, no se pide la transcripción y el estado es `off`. Al activarla se
+  buscan al momento (`isolated/set-active` del content script al MAIN world).
+- **Siempre en el idioma de la persona:** el idioma de lectura por defecto es el de Chrome, sea
+  cual sea (`USER_LANG`), y la traducción viene activada (ajustes v3; la migración la activa y
+  respeta el idioma elegido). Se elige la pista manual en ese idioma, luego la automática en ese
+  idioma; si no hay, la del idioma hablado y se traduce. Se cambia en «Idioma de lectura», con el
+  interruptor «Traducir a…» o eligiendo otra pista.
+- **Todos los idiomas:** «Idioma de lectura» ofrece los ~110 idiomas que traduce YouTube. Primero
+  se traduce en el equipo (Translator API de Chrome o Bergamot); si no hay traducción local para
+  el par (o no traduce ni una frase), se pide la traducción automática de YouTube de esa pista
+  (`translationLanguage` del reproductor → `tlang`), que la página ya obtiene por su cuenta.
+- **Doblaje con Kokoro-82M:** «Doblar el vídeo» (popup y opciones → Voz) silencia el audio
+  original y lee con una voz Kokoro del idioma de lectura; si no está, la descarga una vez (modelo
+  q8 compartido de 92 MB + 0,5 MB por voz, de `onnx-community/Kokoro-82M-v1.0-ONNX` con revisión,
+  tamaño y SHA-256 fijos) y la elige al terminar. Apache 2.0, gratis, sin límite y sin conexión.
+  Voces: inglés (EE. UU. y R. U.), español, francés, hindi, italiano y portugués de Brasil; en el
+  resto se dobla con la voz elegida (Piper o del sistema). Japonés y chino no: Kokoro necesita
+  ahí otro fonemizador que eSpeak.
+- **Cómo suena:** el mismo eSpeak NG de Piper da los fonemas (ids de Piper → IPA → vocabulario de
+  Kokoro, con las uniones de misaki: tʃ → ʧ, eɪ → A…), el vector de estilo según la longitud y
+  onnxruntime-web en el offscreen. Las páginas de la extensión van aisladas (COOP/COEP en el
+  manifest) para usar varios hilos: medido en Chromium con el modelo q8, 1 hilo ≈ 1,47× el tiempo
+  real (no llega), 4 hilos ≈ 0,65×, 8 ≈ 0,58×. WebGPU (fp16) no mejora en una GPU media. ORT se
+  carga desde `/ort/` para que los hilos no arranquen el chunk del offscreen.
+
+### Prueba de punta a punta
+
+```bash
+KOKORO_E2E_DIR=<carpeta con model_quantized.onnx y ef_dora.bin> pnpm test:e2e kokoro
+```

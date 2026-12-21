@@ -3,7 +3,7 @@ import type { SubtitlesState } from '@/lib/contracts';
 import { getDebugFlags } from '@/lib/debug';
 import { t } from '@/lib/i18n';
 import { createRouter, notify } from '@/lib/messaging/bus';
-import { createIsolatedBridge, createNonce } from '@/lib/messaging/page-bridge';
+import { createIsolatedBridge, createNonce, type ToMain } from '@/lib/messaging/page-bridge';
 import { jobId, runOffscreenJob } from '@/lib/offscreen/client';
 import { PlaybackController } from '@/lib/playback/controller';
 import { createFrameScheduler, playerAdSignal } from '@/lib/playback/media';
@@ -68,6 +68,8 @@ export default defineContentScript({
     let ccHintVideo: string | null = null;
     let profileLogged = '';
     let lowQuality = false;
+    /** Último `isolated/set-active` enviado: buscar subtítulos solo con la lectura activada. */
+    let activeMessage: Extract<ToMain, { type: 'isolated/set-active' }> | undefined;
     const frames = createFrameScheduler(document, () => stored?.audioOnly === true);
 
     // Todo lo síncrono primero: el puente debe hacer el handshake antes que la página.
@@ -126,6 +128,9 @@ export default defineContentScript({
         },
       },
       getTimeMs: () => (findVideo()?.currentTime ?? 0) * 1000,
+      // Sin traducción local para el par: la traducción automática de YouTube (prompt 11).
+      onUnavailable: ({ videoId: id, to }) =>
+        bridge.send({ type: 'isolated/youtube-translate', videoId: id, lang: to }),
       translate: (payload, onChunk, signal) =>
         runOffscreenJob(
           { kind: 'translate', id: jobId('tr'), payload },
@@ -145,6 +150,7 @@ export default defineContentScript({
       switch (msg.type) {
         case 'main/ready':
           console.debug('[Lee YouTube] MAIN world conectado');
+          if (activeMessage) bridge.send(activeMessage); // por si se envió antes de conectar
           break;
         case 'main/subtitles-state':
           subtitles = msg.state;
@@ -258,6 +264,7 @@ export default defineContentScript({
       }
       translator.setTarget(translateTarget(effective));
       playback.setSettings(effective);
+      sendActive(effective);
       button?.setEnabled(stored.enabled);
       button?.setNeedsCc(stored.enabled && !effective.enabled);
       const profileKey = `${videoId}|${channel?.channelId}`;
@@ -270,6 +277,18 @@ export default defineContentScript({
         button?.announce(t('player.ccOnlyHint'));
       }
       updateQuality();
+    }
+
+    /** Al MAIN world: ¿se buscan subtítulos? y en qué idioma se prefieren. */
+    function sendActive(effective: Settings) {
+      const next = {
+        type: 'isolated/set-active',
+        active: effective.enabled,
+        lang: effective.translate.target,
+      } as const;
+      if (activeMessage?.active === next.active && activeMessage.lang === next.lang) return;
+      activeMessage = next;
+      bridge.send(next);
     }
 
     /** Modo solo audio: calidad mínima mientras la pestaña está oculta. */

@@ -166,9 +166,13 @@ test('cambiar la velocidad en el popup se oye en menos de 1 s (la frase se repit
   test.setTimeout(60_000);
   const setup = await context.newPage();
   await setup.goto(`chrome-extension://${extensionId}/popup.html`);
-  await setup.evaluate(() =>
-    chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } }),
-  );
+  // Sin traducción: lo que se mide es el cambio de velocidad.
+  await setup.evaluate(async () => {
+    await chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } });
+    await chrome.storage.sync.set({
+      settings: { schemaVersion: 3, translate: { enabled: false, target: 'es' } },
+    });
+  });
   await setup.close();
 
   const page = await openWatch(context);

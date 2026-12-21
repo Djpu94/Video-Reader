@@ -20,7 +20,7 @@ test.skip(!MODEL_DIR, 'define PIPER_E2E_DIR para probar la voz natural real');
 
 async function serveVoiceFiles(context: BrowserContext, dir: string) {
   const entry = catalog.voices.find((v) => v.id === DAVE);
-  if (!entry) throw new Error(`falta ${DAVE} en el catálogo`);
+  if (!entry?.model || !entry.config) throw new Error(`falta ${DAVE} en el catálogo`);
   const local: Record<string, string> = {
     [entry.model.url]: path.join(dir, 'es_ES-davefx-medium.onnx'),
     [entry.config.url]: path.join(dir, 'es_ES-davefx-medium.onnx.json'),
@@ -60,7 +60,14 @@ test('voz natural: se descarga, queda lista sin conexión y lee el vídeo sin re
   );
   await options.evaluate(
     (voiceId) =>
-      chrome.storage.sync.set({ settings: { schemaVersion: 1, voiceByLang: { en: voiceId } } }),
+      chrome.storage.sync.set({
+        // Sin traducción: el vídeo en inglés se lee tal cual con la voz elegida para inglés.
+        settings: {
+          schemaVersion: 3,
+          voiceByLang: { en: voiceId },
+          translate: { enabled: false, target: 'es' },
+        },
+      }),
     DAVE,
   );
   await mockYouTube(context, {

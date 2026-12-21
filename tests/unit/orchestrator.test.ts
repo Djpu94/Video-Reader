@@ -116,6 +116,33 @@ describe('SubtitleOrchestrator', () => {
     expect(capture.load).toHaveBeenCalledTimes(3);
   });
 
+  it('apagada no busca nada y emite off', async () => {
+    const p = provider('capture', 30, 'ok');
+    const { orch, states } = make([p]);
+    expect(orch.idle(VIDEO)).toEqual({ status: 'off', videoId: VIDEO });
+    expect(states.at(-1)).toEqual({ status: 'off', videoId: VIDEO });
+    expect(p.load).not.toHaveBeenCalled();
+  });
+
+  it('prefiere la pista en el idioma de la persona (cambia con setPreferredLang)', async () => {
+    const p = provider('capture', 30, 'ok');
+    const { orch } = make([p], { preferredLang: 'es' });
+    expect((await orch.load(VIDEO)).track?.id).toBe('.es');
+    orch.setPreferredLang('en');
+    expect((await orch.load(VIDEO)).track?.id).toBe('.en');
+  });
+
+  it('translateWithYoutube recarga la pista traducida por YouTube, solo para ese vídeo', async () => {
+    const p = provider('capture', 30, 'ok', { tracks: [EN] });
+    const { orch } = make([p]);
+    await orch.load(VIDEO);
+    const state = await orch.translateWithYoutube(VIDEO, 'fr');
+    expect(state.track).toMatchObject({ id: '.en>fr', lang: 'fr', translatedFrom: 'en' });
+    expect(p.load).toHaveBeenLastCalledWith(VIDEO, state.track, expect.anything());
+    // Otro vídeo: vuelve a la pista original.
+    expect((await orch.load('jNQXAC9IVRw')).track?.id).toBe('.en');
+  });
+
   it('selectTrack cambia de pista y reinicia el estado', async () => {
     const { orch, states } = make([provider('capture', 30, 'ok')]);
     await orch.load(VIDEO);

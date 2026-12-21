@@ -1,7 +1,7 @@
 import type { Cue, SubtitleProvider, SubtitleSourceId, SubtitlesState, Track } from '../contracts';
 import { isAbortError, withTimeout } from '../util/async';
 import { UNKNOWN_LANG } from './language';
-import { chooseTrack } from './tracks';
+import { chooseTrack, youtubeTranslation } from './tracks';
 
 type Logger = Pick<Console, 'info' | 'warn' | 'debug'>;
 
@@ -13,6 +13,7 @@ export interface OrchestratorOptions {
   onCues?: (event: CuesEvent) => void;
   /** Tiempo máximo por paso (isAvailable, listTracks, load) de cada proveedor. */
   timeoutMs?: number;
+  /** Idioma de la persona: se prefiere una pista en él (cambia con `setPreferredLang`). */
   preferredLang?: string;
   /** Espera previa a que la página esté lista (p. ej. el reproductor). Si falla, se sigue igual. */
   waitUntilReady?: (videoId: string, signal: AbortSignal) => Promise<unknown>;
@@ -53,6 +54,9 @@ export class SubtitleOrchestrator {
   #videoId: string | null = null;
   #run: AbortController | undefined;
   #stopLive: (() => void) | undefined;
+  #preferredLang: string | undefined;
+  /** Traducción automática de YouTube pedida para este vídeo (prompt 11). */
+  #youtubeLang: { videoId: string; lang: string } | undefined;
   readonly #cache = new Map<string, CacheEntry>();
   readonly #opts: Required<Pick<OrchestratorOptions, 'timeoutMs'>> & OrchestratorOptions;
   readonly #log: Logger;
@@ -60,6 +64,36 @@ export class SubtitleOrchestrator {
   constructor(opts: OrchestratorOptions) {
     this.#opts = { timeoutMs: 10_000, ...opts };
     this.#log = opts.logger ?? console;
+    this.#preferredLang = opts.preferredLang;
+  }
+
+  /** Idioma preferido para las próximas cargas (no recarga). */
+  setPreferredLang(lang: string | undefined): void {
+    this.#preferredLang = lang;
+  }
+
+  /** Lectura apagada (prompt 11): no se busca nada y se informa con el estado `off`. */
+  idle(videoId: string | null): SubtitlesState {
+    this.#reset();
+    this.#videoId = videoId;
+    return this.#emit({ status: 'off', ...(videoId ? { videoId } : {}) });
+  }
+
+  /**
+   * La traducción local no puede con el idioma: se vuelve a cargar la pista con la traducción
+   * automática de YouTube a `lang` (si la pista lo permite).
+   */
+  translateWithYoutube(videoId: string, lang: string): Promise<SubtitlesState> {
+    if (videoId !== this.#videoId) return Promise.resolve(this.#state);
+    const current = this.#youtubeLang;
+    if (current?.videoId === videoId && current.lang === lang) {
+      return Promise.resolve(this.#state);
+    }
+    this.#youtubeLang = { videoId, lang };
+    return this.load(
+      videoId,
+      this.#state.track?.translatedFrom ? undefined : this.#state.track?.id,
+    );
   }
 
   get state(): SubtitlesState {
@@ -80,6 +114,7 @@ export class SubtitleOrchestrator {
   async load(videoId: string | null, trackId?: string): Promise<SubtitlesState> {
     this.#reset();
     this.#videoId = videoId;
+    if (this.#youtubeLang?.videoId !== videoId) this.#youtubeLang = undefined;
     const run = new AbortController();
     this.#run = run;
 
@@ -112,10 +147,11 @@ export class SubtitleOrchestrator {
           continue;
         }
         sawTracks = true;
-        const track =
+        const chosen =
           (trackId ? tracks.find((t) => t.id === trackId) : undefined) ??
-          chooseTrack(tracks, this.#opts.preferredLang);
-        if (!track) continue;
+          chooseTrack(tracks, this.#preferredLang);
+        if (!chosen) continue;
+        const track = this.#withYoutubeTranslation(videoId, chosen);
 
         const cached = this.#cache.get(cacheKey(videoId, track.id));
         if (cached) return this.#ready(cached, 'complete');
@@ -169,7 +205,13 @@ export class SubtitleOrchestrator {
   }
 
   #pref() {
-    return this.#opts.preferredLang ? { preferredLang: this.#opts.preferredLang } : {};
+    return this.#preferredLang ? { preferredLang: this.#preferredLang } : {};
+  }
+
+  #withYoutubeTranslation(videoId: string, track: Track): Track {
+    const wanted = this.#youtubeLang;
+    if (wanted?.videoId !== videoId) return track;
+    return youtubeTranslation(track, wanted.lang) ?? track;
   }
 
   #reset() {

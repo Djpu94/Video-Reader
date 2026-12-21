@@ -675,18 +675,23 @@
 }
 
 /* ----------------------------- Traducción ----------------------------- */
-.vr-translate {
+.vr-translate,
+.vr-dubbing {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
-.vr-translate-status {
+.vr-translate-status,
+.vr-dubbing-status {
   display: flex;
   flex-direction: column;
   gap: 6px;
   align-items: flex-start;
 }
 .vr-translate-ok {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   color: var(--vr-ok-text);
   font-size: 13px;
   font-weight: 600;

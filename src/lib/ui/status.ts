@@ -63,6 +63,8 @@ function subtitlesKind({ subtitles, playback }: StatusInput): StatusKind {
     case undefined:
     case 'loading':
       return 'loading';
+    case 'off':
+      return 'off';
     case 'no-subtitles':
       return 'no-subtitles';
     case 'capture-failed':

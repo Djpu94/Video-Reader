@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import type { AudioOutput, PlayOptions } from '@/lib/speech/neural/audio-output';
 import type { NeuralCatalog, RemoteFile } from '@/lib/speech/neural/catalog';
-import type { PiperRuntime, PiperSession, SynthesizedAudio } from '@/lib/speech/neural/engine';
+import type { NeuralRuntime, PiperSession, SynthesizedAudio } from '@/lib/speech/neural/engine';
+import type { KokoroSession } from '@/lib/speech/neural/kokoro';
 import type { FileStore } from '@/lib/speech/neural/voice-store';
 import { abortError } from '@/lib/util/async';
 
@@ -28,13 +29,18 @@ export function testCatalog() {
     ['https://voices.test/en_US-test-medium.onnx', bytesOf('modelo en')],
     ['https://voices.test/en_US-test-medium.onnx.json', bytesOf(JSON.stringify(PIPER_CONFIG))],
     ['https://cdn.test/piper_phonemize.data', bytesOf('datos de espeak')],
+    ['https://kokoro.test/model_quantized.onnx', bytesOf('modelo kokoro')],
+    ['https://kokoro.test/ef_test.bin', new Float32Array(510 * 256).fill(0.5).buffer],
+    ['https://kokoro.test/em_test.bin', new Float32Array(510 * 256).fill(0.25).buffer],
   ]);
   const file = (url: string) => remoteFile(url, files.get(url) as ArrayBuffer);
   const catalog: NeuralCatalog = {
     source: 'test',
     phonemizerData: file('https://cdn.test/piper_phonemize.data'),
+    kokoro: { source: 'test', model: file('https://kokoro.test/model_quantized.onnx') },
     voices: [
       {
+        engine: 'piper',
         id: 'piper:es_ES-test-medium',
         name: 'Prueba',
         lang: 'es-ES',
@@ -42,11 +48,28 @@ export function testCatalog() {
         config: file('https://voices.test/es_ES-test-medium.onnx.json'),
       },
       {
+        engine: 'piper',
         id: 'piper:en_US-test-medium',
         name: 'Test',
         lang: 'en-US',
         model: file('https://voices.test/en_US-test-medium.onnx'),
         config: file('https://voices.test/en_US-test-medium.onnx.json'),
+      },
+      {
+        engine: 'kokoro',
+        id: 'kokoro:ef_test',
+        name: 'Prueba',
+        lang: 'es-ES',
+        espeak: 'es',
+        style: file('https://kokoro.test/ef_test.bin'),
+      },
+      {
+        engine: 'kokoro',
+        id: 'kokoro:em_test',
+        name: 'Otra',
+        lang: 'es-ES',
+        espeak: 'es',
+        style: file('https://kokoro.test/em_test.bin'),
       },
     ],
   };
@@ -79,14 +102,36 @@ export function memoryFileStore(): FileStore & { files: Map<string, ArrayBuffer>
   };
 }
 
-/** Runtime Piper falso: 10 muestras por fonema (un fonema por carácter) a 1000 Hz. */
-export class FakePiperRuntime implements PiperRuntime {
+/**
+ * Runtime falso. Piper: 10 muestras por fonema (un fonema por carácter). Kokoro: los ids de
+ * Piper de "a" por cada carácter (^ … $) y 100 muestras por id a la velocidad pedida.
+ */
+export class FakeNeuralRuntime implements NeuralRuntime {
   readonly runs: { ids: readonly number[]; lengthScale: number }[] = [];
+  readonly kokoroRuns: { tokens: readonly number[]; style: Float32Array; speed: number }[] = [];
   sessions = 0;
+  kokoroSessions = 0;
+  kokoroReleased = 0;
   failSession: Error | undefined;
 
-  async phonemeIds(text: string): Promise<number[]> {
+  async phonemeIds(text: string, espeakVoice?: string): Promise<number[]> {
+    // Kokoro convierte los ids de Piper a IPA: 14 = "a", 1/2 = inicio/fin, 0 = relleno.
+    if (espeakVoice === 'kokoro-test') return [1, ...Array.from(text, () => [14, 0]).flat(), 2];
     return Array.from(text, (_, i) => i + 1);
+  }
+
+  async createKokoroSession(): Promise<KokoroSession> {
+    this.kokoroSessions++;
+    return {
+      backend: 'wasm',
+      run: async (tokens, style, speed) => {
+        this.kokoroRuns.push({ tokens, style, speed });
+        return new Float32Array(Math.round((tokens.length * 100) / speed));
+      },
+      release: async () => {
+        this.kokoroReleased++;
+      },
+    };
   }
 
   async createSession(): Promise<PiperSession> {

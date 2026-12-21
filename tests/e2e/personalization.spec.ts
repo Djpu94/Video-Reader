@@ -148,12 +148,14 @@ test('«Leer solo con CC»: callado con CC apagado, lee al encenderlo', async ({
   const page = await context.newPage();
   const log = logs(page);
   await page.goto(WATCH);
-  await expect.poll(() => page.evaluate(() => window.__leeyt?.state().status)).toBe('ready');
+  // Prompt 11: sin CC no se buscan subtítulos.
+  await expect.poll(() => page.evaluate(() => window.__leeyt?.state().status)).toBe('off');
   await play(page);
   await page.waitForTimeout(2_500); // c1 empieza a 1,8 s
   expect(log.starts()).toEqual([]);
 
   await page.locator('.ytp-subtitles-button').click();
+  await expect.poll(() => page.evaluate(() => window.__leeyt?.state().status)).toBe('ready');
   await expect.poll(() => log.starts().length, { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
 });
 

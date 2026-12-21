@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import type { Voice } from '@/lib/contracts';
 import { formatPercent, formatPitch, formatSpeed, t, UI_LOCALE } from '@/lib/i18n';
@@ -12,11 +13,12 @@ import type { SectionProps } from './OptionsView';
 interface Props extends SectionProps {
   voices: readonly Voice[] | null;
   neural?: NeuralVoiceControls | undefined;
+  dubbing?: ComponentChildren;
   onSample: (voice: Voice) => void;
 }
 
-/** "Voz y lectura": voces por idioma, velocidad, tono, volumen, ducking y doblaje. */
-export function VoiceSection({ settings, voices, neural, onUpdate, onSample }: Props) {
+/** "Voz y lectura": voces por idioma, doblaje, velocidad, tono, volumen y ducking. */
+export function VoiceSection({ settings, voices, neural, dubbing, onUpdate, onSample }: Props) {
   const [lang, setLang] = useState<string>(UI_LOCALE);
   const favoriteId = favoriteVoiceId(settings, lang);
 
@@ -43,6 +45,13 @@ export function VoiceSection({ settings, voices, neural, onUpdate, onSample }: P
           />
         )}
       </div>
+
+      {dubbing && (
+        <div class="vr-card opt-card">
+          <h3>{t('dubbing.section')}</h3>
+          {dubbing}
+        </div>
+      )}
 
       <div class="vr-card opt-card">
         <h3>{t('options.reading')}</h3>
@@ -75,12 +84,6 @@ export function VoiceSection({ settings, voices, neural, onUpdate, onSample }: P
             description={t('ducking.hint')}
             checked={settings.ducking}
             onChange={(ducking) => onUpdate({ ducking })}
-          />
-          <Switch
-            label={t('dubbing.label')}
-            description={t('dubbing.hint')}
-            checked={settings.dubbing}
-            onChange={(dubbing) => onUpdate({ dubbing })}
           />
           <Switch
             label={t('ccOnly.label')}

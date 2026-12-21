@@ -35,7 +35,7 @@ describe('copia de los ajustes', () => {
     expect(result.ok && result.settings).toMatchObject({
       speed: 2,
       enabled: false,
-      schemaVersion: 2,
+      schemaVersion: 3,
       filters: DEFAULT_SETTINGS.filters,
     });
   });

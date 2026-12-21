@@ -37,6 +37,11 @@ export interface CueTranslatorOptions {
   maxPerJob?: number;
   intervalMs?: number;
   maxAttempts?: number;
+  /**
+   * Ningún traductor local puede con el par (o no tradujo ni una frase): quien lo usa puede
+   * pedir otra fuente, como la traducción automática de YouTube (prompt 11).
+   */
+  onUnavailable?: (info: { videoId: string; from: string; to: string }) => void;
   logger?: Pick<Console, 'warn' | 'debug' | 'info'>;
 }
 
@@ -218,16 +223,20 @@ export class CueTranslator {
         );
         break;
       }
-      case 'failed':
+      case 'failed': {
         for (const id of chunk.ids) {
           const e = this.#entries.get(id);
           if (e) e.status = 'failed'; // sin texto: el planificador la salta
         }
         this.#opts.logger?.warn(PREFIX, `${chunk.ids.length} frases sin traducir:`, chunk.reason);
+        const nothingTranslated = this.#order.every((e) => e.status !== 'done');
+        if (nothingTranslated) this.#reportUnavailable();
         break;
+      }
       case 'unsupported': {
         // Ningún proveedor traduce este par: se leen las frases originales.
         this.#opts.logger?.warn(PREFIX, `no se puede traducir ${chunk.from} → ${chunk.to}`);
+        this.#reportUnavailable();
         const last = this.#last;
         this.#reset();
         if (last) this.#opts.output.setCues(last);
@@ -236,6 +245,14 @@ export class CueTranslator {
       default:
         break;
     }
+  }
+
+  #reportUnavailable(info?: { videoId: string; from: string; to: string }) {
+    const ctx = this.#ctx;
+    const target = this.#target;
+    const resolved =
+      info ?? (ctx && target ? { videoId: ctx.videoId, from: ctx.from, to: target } : undefined);
+    if (resolved) this.#opts.onUnavailable?.(resolved);
   }
 
   #translateLive(update: CuesUpdate, target: string, from: string) {
@@ -271,6 +288,7 @@ export class CueTranslator {
             }
             emit(cues);
           } else if (chunk.kind === 'unsupported') {
+            this.#reportUnavailable({ videoId: update.videoId, from, to: target });
             emit(update.cues.filter((c) => !done.has(c.id)));
           }
         },

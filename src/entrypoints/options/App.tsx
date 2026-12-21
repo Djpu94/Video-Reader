@@ -13,6 +13,7 @@ import { getSettings, replaceSettings, resetSettings } from '@/lib/settings/stor
 import { Toast, useToast } from '@/lib/ui/components';
 import { downloadText, FileTooLargeError, readTextFile } from '@/lib/ui/files';
 import { useSettings } from '@/lib/ui/use-settings';
+import { DubbingSection } from '@/lib/ui/voice/DubbingSection';
 import { chosenVoiceId, favoriteVoiceId } from '@/lib/ui/voice/model';
 import { useNeuralVoices } from '@/lib/ui/voice/use-neural-voices';
 import { playSample, useVoices } from '@/lib/ui/voice/use-voices';
@@ -97,6 +98,16 @@ export function OptionsApp() {
               .remove(voice)
               .then(() => toast.show(t('voice.removed', { name: voice.name }))),
         }}
+        dubbing={
+          settings && (
+            <DubbingSection
+              settings={settings}
+              update={(patch) => void update(patch)}
+              lang={settings.translate.target}
+              neural={neural}
+            />
+          )
+        }
         shortcuts={shortcuts}
         saveState={saveState}
         onUpdate={(patch, opts) => void update(patch, opts)}

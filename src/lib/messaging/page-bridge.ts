@@ -53,6 +53,21 @@ export const ToMainSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('isolated/get-cues') }),
   /** Encender CC en el reproductor y volver a buscar subtítulos. */
   z.object({ type: z.literal('isolated/enable-cc') }),
+  /**
+   * Prompt 11: solo se buscan subtítulos con la lectura activada. `lang` es el idioma de la
+   * persona: se prefiere una pista en ese idioma.
+   */
+  z.object({
+    type: z.literal('isolated/set-active'),
+    active: z.boolean(),
+    lang: z.string().min(2).max(35),
+  }),
+  /** La traducción local no puede con el par: usar la traducción automática de YouTube. */
+  z.object({
+    type: z.literal('isolated/youtube-translate'),
+    videoId: VideoIdSchema,
+    lang: z.string().min(2).max(35),
+  }),
   /** Modo solo audio: calidad mínima con la pestaña oculta (true) o la de antes (false). */
   z.object({ type: z.literal('isolated/set-low-quality'), low: z.boolean() }),
   /** Archivo de subtítulos para el vídeo `videoId` (prompt 9); null lo quita. */

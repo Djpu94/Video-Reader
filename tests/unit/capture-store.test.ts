@@ -34,6 +34,13 @@ describe('captura de timedtext', () => {
     expect(matchesTrack(item, 'jNQXAC9IVRw', AUTO)).toBe(false);
     const translated = describeTimedText(`${URL_AUTO}&tlang=es`, 200, '');
     expect(matchesTrack(translated, 'dQw4w9WgXcQ', AUTO)).toBe(false);
+    // La pista traducida por YouTube solo acepta la captura con ese tlang.
+    const toSpanish: Track = { ...AUTO, id: 'a.en>es', lang: 'es', translatedFrom: 'en' };
+    expect(matchesTrack(translated, 'dQw4w9WgXcQ', toSpanish)).toBe(true);
+    expect(matchesTrack(item, 'dQw4w9WgXcQ', toSpanish)).toBe(false);
+    const toHebrew: Track = { ...toSpanish, lang: 'he' };
+    const iw = describeTimedText(`${URL_AUTO}&tlang=iw`, 200, '');
+    expect(matchesTrack(iw, 'dQw4w9WgXcQ', toHebrew)).toBe(true);
   });
 
   it('waitFor resuelve con lo ya capturado o con la próxima captura, y expira', async () => {

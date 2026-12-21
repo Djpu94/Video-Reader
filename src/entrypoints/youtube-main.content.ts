@@ -23,6 +23,9 @@ import { watchVideoId } from '@/lib/youtube/video-id';
  * Script del MAIN world: ve el reproductor, `ytcfg` y las peticiones de la página.
  * Aquí viven los proveedores de subtítulos y su orquestador; el estado viaja al content script
  * por el puente (main/subtitles-state).
+ *
+ * Prompt 11: solo se buscan subtítulos con la lectura activada (lo dice el content script con
+ * `isolated/set-active`). Apagada, no se enciende CC ni se pide nada: el estado es `off`.
  */
 export default defineContentScript({
   matches: ['*://*.youtube.com/*'],
@@ -38,7 +41,19 @@ export default defineContentScript({
     /** Último canal conocido, para reenviarlo si el content script se conecta tarde. */
     let videoInfo: Extract<ToIsolated, { type: 'main/video-info' }> | undefined;
     let restoreQuality: (() => void) | undefined;
+    let preferredLang: string | undefined;
     let infoAbort: AbortController | undefined;
+    /** Vídeo de la página (lo sepa o no el orquestador). */
+    let pageVideo: string | null = null;
+    /** null hasta el primer `isolated/set-active`: sin saberlo no se busca nada. */
+    let active: boolean | null = null;
+
+    /** Busca los subtítulos del vídeo actual, o se queda quieto si la lectura está apagada. */
+    const refresh = () => {
+      if (active === null) return;
+      if (active) void orchestrator.load(pageVideo);
+      else orchestrator.idle(pageVideo);
+    };
 
     /** Canal del vídeo en cuanto la respuesta del reproductor lo trae (perfiles por canal). */
     const sendVideoInfo = async (videoId: string | null) => {
@@ -94,13 +109,27 @@ export default defineContentScript({
           case 'isolated/get-player-video':
             b.send({ type: 'main/player-video', videoId: orchestrator.videoId });
             break;
+          case 'isolated/set-active': {
+            const langChanged = msg.lang !== preferredLang;
+            preferredLang = msg.lang;
+            orchestrator.setPreferredLang(msg.lang);
+            if (msg.active !== active) {
+              active = msg.active;
+              refresh();
+            } else if (active && langChanged) refresh(); // otra pista puede estar en el idioma nuevo
+            break;
+          }
+          case 'isolated/youtube-translate':
+            if (active) void orchestrator.translateWithYoutube(msg.videoId, msg.lang);
+            break;
           case 'isolated/select-track':
-            void orchestrator.selectTrack(msg.trackId);
+            if (active) void orchestrator.selectTrack(msg.trackId);
             break;
           case 'isolated/reload-subtitles':
-            void orchestrator.reload();
+            if (active) void orchestrator.reload();
             break;
           case 'isolated/enable-cc':
+            if (!active) break;
             if (!captionsOn()) captionsButton()?.click();
             void orchestrator.reload();
             break;
@@ -114,7 +143,7 @@ export default defineContentScript({
           case 'isolated/subtitle-file':
             if (msg.file) files.set(msg.videoId, msg.file);
             else files.delete(msg.videoId);
-            if (msg.videoId === orchestrator.videoId) void orchestrator.load(msg.videoId);
+            if (active && msg.videoId === orchestrator.videoId) void orchestrator.load(msg.videoId);
             break;
           case 'isolated/get-cues': {
             const cues = orchestrator.currentCues();
@@ -139,7 +168,8 @@ export default defineContentScript({
 
     // Navegación SPA: cada vídeo nuevo reinicia el estado.
     watchVideoId(window, (videoId) => {
-      void orchestrator.load(videoId);
+      pageVideo = videoId;
+      refresh();
       void sendVideoInfo(videoId);
     });
   },

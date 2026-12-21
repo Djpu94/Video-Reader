@@ -51,8 +51,6 @@ describe('Página de opciones', () => {
     for (const name of ['Velocidad', 'Tono', 'Volumen de la voz']) {
       expect(screen.getByRole('slider', { name })).toBeTruthy();
     }
-    fireEvent.click(screen.getByRole('switch', { name: 'Modo doblaje' }));
-    expect(props.onUpdate).toHaveBeenCalledWith({ dubbing: true });
     fireEvent.click(screen.getByRole('radio', { name: /Jorge/ }));
     expect(props.onUpdate).toHaveBeenCalledWith({ voiceByLang: { es: 'v-jorge' } });
   });

@@ -91,7 +91,7 @@ describe('useNeuralVoices', () => {
     const { catalog, serve } = testCatalog();
     const store = new VoiceStore({ files: memoryFileStore(), catalog, fetch: serve() });
     const { result } = renderHook(() => useNeuralVoices(store, catalog));
-    await vi.waitFor(() => expect(result.current.voices).toHaveLength(2));
+    await vi.waitFor(() => expect(result.current.voices).toHaveLength(4));
     const [spanish] = result.current.voices;
     if (!spanish) throw new Error('sin voces');
     expect(spanish.installed).toBe(false);

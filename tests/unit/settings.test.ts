@@ -42,13 +42,28 @@ describe('migrateSettings', () => {
       futuro: 1,
       enabled: false,
     });
-    expect(s.schemaVersion).toBe(2);
+    expect(s.schemaVersion).toBe(3);
     expect(s.enabled).toBe(false);
+  });
+
+  it('v2 → v3: activa la lectura en el idioma de la persona y respeta el idioma elegido', () => {
+    const s = migrateSettings({
+      ...DEFAULT_SETTINGS,
+      schemaVersion: 2,
+      translate: { enabled: false, target: 'fr' },
+    });
+    expect(s.schemaVersion).toBe(3);
+    expect(s.translate).toEqual({ enabled: true, target: 'fr' });
+  });
+
+  it('v3: si la persona apaga la traducción, se queda apagada', () => {
+    const s = migrateSettings({ ...DEFAULT_SETTINGS, translate: { enabled: false, target: 'fr' } });
+    expect(s.translate).toEqual({ enabled: false, target: 'fr' });
   });
 
   it('v1 → v2: conserva lo de antes y estrena las reglas incluidas', () => {
     const s = migrateSettings({ schemaVersion: 1, speed: 1.5, voiceByLang: { es: 'voz-1' } });
-    expect(s).toMatchObject({ schemaVersion: 2, speed: 1.5, voiceByLang: { es: 'voz-1' } });
+    expect(s).toMatchObject({ schemaVersion: 3, speed: 1.5, voiceByLang: { es: 'voz-1' } });
     expect(s.filters.map((rule) => rule.id)).toEqual(['sound-tags', 'emojis', 'acronyms']);
     expect(s).toMatchObject({
       dictionary: [],
@@ -76,9 +91,9 @@ describe('store (chrome.storage.sync + local)', () => {
     await updateSettings({ enabled: false, translate: { target: 'en' } });
     const s = await getSettings();
     expect(s.enabled).toBe(false);
-    expect(s.translate).toEqual({ enabled: false, target: 'en' });
+    expect(s.translate).toEqual({ enabled: true, target: 'en' });
     const raw = await fakeBrowser.storage.sync.get(SETTINGS_STORAGE_KEY);
-    expect(raw[SETTINGS_STORAGE_KEY]).toMatchObject({ schemaVersion: 2, enabled: false });
+    expect(raw[SETTINGS_STORAGE_KEY]).toMatchObject({ schemaVersion: 3, enabled: false });
   });
 
   it('lo de v2 va a storage.local y no toca sync', async () => {

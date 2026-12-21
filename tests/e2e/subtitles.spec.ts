@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { BrowserContext, Page } from '@playwright/test';
 import type { SubtitlesState } from '@/lib/contracts';
 import { mockYouTube, VIDEO_ID } from './fake-youtube';
 import { expect, test } from './fixtures';
@@ -57,6 +57,57 @@ test('proveedor 1 (captura): reutiliza el json3 del reproductor y el popup lo re
   await expect(popup.getByTestId('notice')).toHaveText('Subtítulos listos · 4 frases · inglés');
   await expect(popup.getByRole('combobox', { name: 'Subtítulos del vídeo' })).toHaveValue('a.en');
   await expect(popup.getByTestId('track-kind')).toHaveText('Automáticos');
+});
+
+/** Ajustes guardados antes de abrir YouTube (sync, como los guarda la extensión). */
+async function seedSettings(
+  context: BrowserContext,
+  extensionId: string,
+  settings: Record<string, unknown>,
+) {
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await page.evaluate(async (s) => {
+    await chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } });
+    await chrome.storage.sync.set({ settings: { schemaVersion: 3, ...s } });
+  }, settings);
+  return page;
+}
+
+test('apagada no busca subtítulos (ni CC ni peticiones); al activarla, sí', async ({
+  context,
+  extensionId,
+}) => {
+  const setup = await seedSettings(context, extensionId, { enabled: false });
+  const hits = await mockYouTube(context, { tracks: [EN] });
+  const page = await context.newPage();
+  await page.goto(WATCH);
+  await expect.poll(() => state(page).then((s) => s?.status)).toBe('off');
+  await page.waitForTimeout(1_000);
+  expect(hits).toEqual({ timedtext: 0, transcript: 0 });
+  await expect(page.locator('.ytp-subtitles-button')).toHaveAttribute('aria-pressed', 'false');
+
+  await setup.evaluate(() =>
+    chrome.storage.sync.set({ settings: { schemaVersion: 3, enabled: true } }),
+  );
+  expect(await settled(page)).toMatchObject({ status: 'ready', source: 'capture' });
+  expect(hits.timedtext).toBe(1);
+});
+
+test('sin traducción local al idioma de la persona: la traducción automática de YouTube', async ({
+  context,
+  extensionId,
+}) => {
+  await seedSettings(context, extensionId, { translate: { enabled: true, target: 'haw' } });
+  await mockYouTube(context, { tracks: [EN] });
+  const page = await context.newPage();
+  await page.goto(WATCH);
+  await expect
+    .poll(() => state(page).then((s) => s?.track), { timeout: 20_000 })
+    .toMatchObject({ lang: 'haw', translatedFrom: 'en' });
+  const cues = await page.evaluate(() => window.__leeyt?.cues() ?? []);
+  expect(cues[0]?.text).toMatch(/^\[haw\] /);
+  expect(cues[0]?.lang).toBe('haw');
 });
 
 test('proveedor 2 (transcripción) cuando timedtext viene vacío', async ({ context }) => {

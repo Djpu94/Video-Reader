@@ -1,3 +1,4 @@
+import type { ComponentChildren } from 'preact';
 import type { Voice } from '@/lib/contracts';
 import { type MessageKey, t } from '@/lib/i18n';
 import type { Settings, SettingsPatch } from '@/lib/settings/schema';
@@ -41,6 +42,8 @@ export interface OptionsViewProps {
   voices: readonly Voice[] | null;
   /** Descarga y borrado de voces "Natural". */
   neural?: NeuralVoiceControls | undefined;
+  /** "Doblar el vídeo" (prompt 11; lo conecta el contenedor). */
+  dubbing?: ComponentChildren;
   shortcuts: readonly Shortcut[] | null;
   saveState: SaveState;
   onUpdate: (patch: SettingsPatch, opts?: UpdateOptions) => void;
@@ -98,6 +101,7 @@ function ActiveSection(props: OptionsViewProps & { settings: Settings }) {
           settings={settings}
           voices={props.voices}
           neural={props.neural}
+          dubbing={props.dubbing}
           onUpdate={onUpdate}
           onSample={props.onSample}
         />

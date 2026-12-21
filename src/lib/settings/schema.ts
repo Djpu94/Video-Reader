@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { UI_LOCALE } from '../i18n';
+import { USER_LANG } from '../i18n';
 
-export const SETTINGS_SCHEMA_VERSION = 2;
+export const SETTINGS_SCHEMA_VERSION = 3;
 
 export const FitPolicySchema = z.enum(['speedup', 'pause', 'skip']);
 export type FitPolicy = z.infer<typeof FitPolicySchema>;
@@ -57,6 +57,7 @@ export type ChannelProfile = z.infer<typeof ChannelProfileSchema>;
  * (ver LOCAL_SETTING_KEYS). Para quien los usa es un solo objeto.
  *
  * Regla: los prompts siguientes solo agregan campos con migración (schemaVersion + 1).
+ * v3 (prompt 11): mismos campos; la traducción al idioma de la persona pasa a estar activada.
  */
 export const SettingsSchema = z.object({
   schemaVersion: z.literal(SETTINGS_SCHEMA_VERSION),
@@ -145,8 +146,8 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   leadMs: 150,
   ducking: true,
   dubbing: false,
-  // Traducir al idioma de la interfaz de Chrome.
-  translate: { enabled: false, target: UI_LOCALE },
+  // Prompt 11: leer siempre en el idioma de la persona (el de Chrome); se puede cambiar.
+  translate: { enabled: true, target: USER_LANG },
   filters: DEFAULT_FILTERS.map((rule) => ({ ...rule })),
   dictionary: [],
   channelProfiles: {},

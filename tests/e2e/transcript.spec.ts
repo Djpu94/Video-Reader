@@ -17,9 +17,13 @@ async function setup(
 ) {
   const setupPage = await context.newPage();
   await setupPage.goto(`chrome-extension://${extensionId}/popup.html`);
-  await setupPage.evaluate(() =>
-    chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } }),
-  );
+  // Sin traducción: el panel muestra y lee las frases en inglés tal cual.
+  await setupPage.evaluate(async () => {
+    await chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } });
+    await chrome.storage.sync.set({
+      settings: { schemaVersion: 3, translate: { enabled: false, target: 'es' } },
+    });
+  });
   await mockYouTube(context, {
     tracks: [{ languageCode: 'en', name: 'English' }],
     playableMedia: true,

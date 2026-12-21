@@ -147,6 +147,7 @@ export function createTranscriptProvider(opts: TranscriptProviderOptions = {}): 
     },
     listTracks: (videoId) => playerTracks(videoId),
     async load(videoId, track, signal): Promise<CueSource> {
+      if (track.translatedFrom) throw new Error('La transcripción no trae traducciones');
       const flexy = doc.querySelector('ytd-watch-flexy') as
         | (Element & { data?: unknown; __data?: { data?: unknown } })
         | null;

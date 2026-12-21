@@ -17,6 +17,7 @@ import { Toast, useToast } from '@/lib/ui/components';
 import { TranslateSection } from '@/lib/ui/translation/TranslateSection';
 import { type UpdateOptions, useSettings } from '@/lib/ui/use-settings';
 import { useTabState } from '@/lib/ui/use-tab-state';
+import { DubbingSection } from '@/lib/ui/voice/DubbingSection';
 import { chooseVoice, toggleFavorite } from '@/lib/ui/voice/model';
 import { useNeuralVoices } from '@/lib/ui/voice/use-neural-voices';
 import { autoVoiceId, playSample, useVoices } from '@/lib/ui/voice/use-voices';
@@ -61,7 +62,7 @@ export function App() {
   const { onRemove: _removeInOptions, ...neuralControls } = neural.controls;
   const toast = useToast();
   const [pickerLang, setPickerLang] = useState<string | null>(null);
-  const lang = readingLang(tab.subtitles);
+  const lang = readingLang(tab.subtitles, settings);
   const hasSubtitles = tab.subtitles?.status === 'ready' && Boolean(tab.videoId);
 
   const sample = (voice: Voice | undefined, sampleLang: string) => {
@@ -107,6 +108,16 @@ export function App() {
               settings={settings}
               update={(patch) => void update(patch)}
               from={hasSubtitles ? trackLanguage(tab.subtitles) : null}
+            />
+          )
+        }
+        dubbing={
+          settings && (
+            <DubbingSection
+              settings={settings}
+              update={(patch) => void update(patch)}
+              lang={lang}
+              neural={neural}
             />
           )
         }

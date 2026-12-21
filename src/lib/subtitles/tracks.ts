@@ -76,22 +76,41 @@ export function tracksFromPlayerResponse(pr: unknown): Track[] {
 const base = (lang: string) => lang.toLowerCase().split(/[-_]/)[0] ?? lang;
 
 /**
- * Pista por defecto:
- *  1. manual en el idioma preferido (si se indica);
- *  2. manual en el idioma hablado (el de la pista automática);
- *  3. la automática;
- *  4. la primera manual.
+ * Pista por defecto (el idioma preferido es el de la persona):
+ *  1. manual en el idioma preferido;
+ *  2. automática en el idioma preferido;
+ *  3. manual en el idioma hablado (el de la pista automática);
+ *  4. la automática;
+ *  5. la primera manual.
+ * Si no está en el idioma preferido, se traduce después (traducción local o la de YouTube).
  */
 export function chooseTrack(tracks: Track[], preferredLang?: string): Track | undefined {
   const manual = tracks.filter((t) => t.kind === 'manual');
-  const auto = tracks.find((t) => t.kind === 'auto');
-  const byLang = (lang: string) => manual.find((t) => base(t.lang) === base(lang));
-  return (
-    (preferredLang ? byLang(preferredLang) : undefined) ??
-    (auto ? byLang(auto.lang) : undefined) ??
-    auto ??
-    manual[0]
-  );
+  const automatic = tracks.filter((t) => t.kind === 'auto');
+  const auto = automatic[0];
+  const inLang = (list: Track[], lang: string) => list.find((t) => base(t.lang) === base(lang));
+  const preferred = preferredLang
+    ? (inLang(manual, preferredLang) ?? inLang(automatic, preferredLang))
+    : undefined;
+  return preferred ?? (auto ? inLang(manual, auto.lang) : undefined) ?? auto ?? manual[0];
+}
+
+/**
+ * La misma pista traducida por YouTube a `lang` (prompt 11), o undefined si YouTube no la
+ * traduce o ya está en ese idioma.
+ */
+export function youtubeTranslation(track: Track, lang: string): Track | undefined {
+  if (!track.isTranslatable || track.translatedFrom || base(track.lang) === base(lang)) {
+    return undefined;
+  }
+  return {
+    id: `${track.id}>${lang}`,
+    lang,
+    label: track.label,
+    kind: track.kind,
+    isTranslatable: false,
+    translatedFrom: track.lang,
+  };
 }
 
 /** ¿Las dos pistas son la misma? (mismo idioma y tipo). */

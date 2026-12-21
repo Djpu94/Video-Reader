@@ -31,7 +31,7 @@ describe('TranslateControl ("Traducir a…")', () => {
     expect(toggle.getAttribute('aria-checked')).toBe('false');
     fireEvent.click(toggle);
     expect(props.onToggle).toHaveBeenCalledWith(true);
-    fireEvent.change(screen.getByRole('combobox', { name: 'Idioma de destino' }), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Idioma de lectura' }), {
       target: { value: 'fr' },
     });
     expect(props.onTarget).toHaveBeenCalledWith('fr');
@@ -53,7 +53,7 @@ describe('TranslateControl ("Traducir a…")', () => {
       { kind: 'downloadable', providerId: 'bergamot' },
       'Hace falta descargar el paquete inglés → español',
     ],
-    [{ kind: 'unsupported' }, 'No hay traducción local de inglés a español.'],
+    [{ kind: 'unsupported' }, 'Sin traducción local de inglés a español: se usa la de YouTube.'],
     [{ kind: 'same' }, 'Los subtítulos ya están en español'],
     [{ kind: 'idle' }, 'Se aplicará a los vídeos con subtítulos en otro idioma.'],
     [{ kind: 'error' }, 'No se pudo descargar el paquete de idioma.'],

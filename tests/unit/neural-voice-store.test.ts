@@ -64,7 +64,7 @@ describe('VoiceStore (OPFS)', () => {
     await expect(store.install(ES)).rejects.toBeInstanceOf(CorruptVoiceError);
 
     const entry = catalog.voices[0];
-    expect(entry && files.files.has(storedName(entry.model))).toBe(false);
+    expect(entry?.engine === 'piper' && files.files.has(storedName(entry.model))).toBe(false);
     expect(await store.installedIds()).toEqual(new Set());
   });
 
@@ -82,7 +82,7 @@ describe('VoiceStore (OPFS)', () => {
     const { store, files, catalog } = setup();
     await store.install(ES);
     const entry = catalog.voices[0];
-    if (!entry) throw new Error('catálogo vacío');
+    if (entry?.engine !== 'piper') throw new Error('catálogo sin voz Piper');
     files.files.set(storedName(entry.model), new TextEncoder().encode('modelo roto').buffer);
 
     await expect(store.load(ES)).rejects.toBeInstanceOf(CorruptVoiceError);
@@ -94,6 +94,7 @@ describe('VoiceStore (OPFS)', () => {
 
     await store.install(ES);
     const loaded = await store.load(ES);
+    if (loaded.engine !== 'piper') throw new Error('se esperaba una voz Piper');
 
     expect(loaded.config).toEqual(PIPER_CONFIG);
     expect(loaded.model.byteLength).toBeGreaterThan(0);

@@ -1,16 +1,21 @@
 import { downloadBytes, sha256Hex } from '../../util/download';
 import {
   findNeuralVoice,
+  type KokoroVoiceEntry,
   NEURAL_CATALOG,
   type NeuralCatalog,
   type NeuralVoiceEntry,
+  ownFiles,
+  type PiperVoiceEntry,
   type RemoteFile,
+  sharedFiles,
 } from './catalog';
 
 /*
  * Voces neuronales guardadas en OPFS (origen de la extensión: lo comparten popup, opciones y el
  * documento offscreen; el content script no). Un archivo solo se escribe entero y verificado;
  * al cargarlo se vuelve a verificar, así un archivo dañado nunca llega al motor.
+ * Kokoro (prompt 11): su modelo se baja con la primera voz y se borra con la última.
  */
 
 /** Almacén mínimo de archivos (OPFS en la extensión; memoria en los tests). */
@@ -37,12 +42,20 @@ export class MissingVoiceError extends Error {
   }
 }
 
-export interface InstalledVoice {
-  entry: NeuralVoiceEntry;
-  model: ArrayBuffer;
-  /** JSON de configuración de Piper, sin validar todavía. */
-  config: unknown;
-}
+export type InstalledVoice =
+  | {
+      engine: 'piper';
+      entry: PiperVoiceEntry;
+      model: ArrayBuffer;
+      /** JSON de configuración de Piper, sin validar todavía. */
+      config: unknown;
+    }
+  | {
+      engine: 'kokoro';
+      entry: KokoroVoiceEntry;
+      /** Vectores de estilo de la voz; el modelo compartido se lee con loadKokoroModel(). */
+      style: ArrayBuffer;
+    };
 
 export interface InstallOptions {
   /** Avance 0..1 de lo que falta por descargar. */
@@ -74,16 +87,18 @@ export class VoiceStore {
   async installedIds(): Promise<Set<string>> {
     const sizes = await this.#files.sizes();
     const isSaved = (file: RemoteFile) => sizes.get(storedName(file)) === file.sizeBytes;
-    if (!isSaved(this.#catalog.phonemizerData)) return new Set();
-    const installed = this.#catalog.voices.filter((v) => isSaved(v.model) && isSaved(v.config));
+    const installed = this.#catalog.voices.filter((v) => this.#filesOf(v).every(isSaved));
     return new Set(installed.map((v) => v.id));
   }
 
-  /** Descarga lo que falte de la voz (y los datos del fonemizador la primera vez). */
+  /**
+   * Descarga lo que falte de la voz: sus archivos y, la primera vez, los compartidos (datos del
+   * fonemizador; en Kokoro, también el modelo).
+   */
   async install(voiceId: string, options: InstallOptions = {}): Promise<void> {
     const entry = this.#entry(voiceId);
     const sizes = await this.#files.sizes();
-    const missing = [entry.model, entry.config, this.#catalog.phonemizerData].filter(
+    const missing = this.#filesOf(entry).filter(
       (file) => sizes.get(storedName(file)) !== file.sizeBytes,
     );
     const total = missing.reduce((sum, file) => sum + file.sizeBytes, 0) || 1;
@@ -104,28 +119,45 @@ export class VoiceStore {
     options.onProgress?.(1);
   }
 
-  /** Borra la voz; los datos del fonemizador se van con la última. */
+  /** Borra la voz; el modelo Kokoro se va con su última voz y el fonemizador, con la última. */
   async remove(voiceId: string): Promise<void> {
     const entry = this.#entry(voiceId);
-    await this.#files.remove(storedName(entry.model));
-    await this.#files.remove(storedName(entry.config));
+    for (const file of ownFiles(entry)) await this.#files.remove(storedName(file));
     const remaining = await this.installedIds();
+    const kokoroLeft = this.#catalog.voices.some(
+      (v) => v.engine === 'kokoro' && remaining.has(v.id),
+    );
+    if (entry.engine === 'kokoro' && !kokoroLeft) {
+      await this.#files.remove(storedName(this.#catalog.kokoro.model));
+    }
     if (remaining.size === 0) await this.#files.remove(storedName(this.#catalog.phonemizerData));
   }
 
   /** Lee y verifica la voz. Lanza MissingVoiceError o CorruptVoiceError. */
   async load(voiceId: string): Promise<InstalledVoice> {
     const entry = this.#entry(voiceId);
+    if (entry.engine === 'kokoro') {
+      return { engine: 'kokoro', entry, style: await this.#readVerified(entry.style, voiceId) };
+    }
     const model = await this.#readVerified(entry.model, voiceId);
     const config: unknown = JSON.parse(
       new TextDecoder().decode(await this.#readVerified(entry.config, voiceId)),
     );
-    return { entry, model, config };
+    return { engine: 'piper', entry, model, config };
   }
 
   /** Datos de eSpeak NG para el fonemizador (compartidos). */
   loadPhonemizerData(): Promise<ArrayBuffer> {
     return this.#readVerified(this.#catalog.phonemizerData, 'phonemizer');
+  }
+
+  /** Modelo Kokoro compartido (92 MB), verificado. */
+  loadKokoroModel(): Promise<ArrayBuffer> {
+    return this.#readVerified(this.#catalog.kokoro.model, 'kokoro');
+  }
+
+  #filesOf(entry: NeuralVoiceEntry): RemoteFile[] {
+    return [...ownFiles(entry), ...sharedFiles(entry, this.#catalog)];
   }
 
   #entry(voiceId: string): NeuralVoiceEntry {

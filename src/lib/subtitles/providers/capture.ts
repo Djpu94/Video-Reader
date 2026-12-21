@@ -1,4 +1,5 @@
 import type { CueSource, SubtitleProvider, Track } from '../../contracts';
+import { sameYoutubeLang } from '../../translation/langs';
 import { enableCaptions, getPlayer } from '../../youtube/player';
 import type { CapturedTimedText, TimedTextCapture } from '../capture-store';
 import { cuesFromJson3, playerTracks } from './track-loading';
@@ -12,13 +13,17 @@ export interface CaptureProviderOptions {
   doc?: Document;
 }
 
-/** ¿Esta captura corresponde a `track` de `videoId`? Se ignoran las traducciones (tlang). */
+/**
+ * ¿Esta captura corresponde a `track` de `videoId`? Una traducción de YouTube (tlang) solo vale
+ * para la pista traducida a ese idioma.
+ */
 export function matchesTrack(captured: CapturedTimedText, videoId: string, track: Track): boolean {
+  const tlang = track.translatedFrom ? track.lang : null;
   return (
     captured.videoId === videoId &&
-    captured.lang === track.lang &&
+    captured.lang === (track.translatedFrom ?? track.lang) &&
     (captured.kind === 'asr') === (track.kind === 'auto') &&
-    !captured.tlang
+    (tlang && captured.tlang ? sameYoutubeLang(captured.tlang, tlang) : captured.tlang === tlang)
   );
 }
 

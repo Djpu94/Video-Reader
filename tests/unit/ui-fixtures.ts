@@ -19,6 +19,7 @@ export const TRACK_ES: Track = {
 };
 
 export const SUBTITLES: Record<SubtitlesState['status'], SubtitlesState> = {
+  off: { status: 'off', videoId: VIDEO },
   loading: { status: 'loading', videoId: VIDEO },
   ready: {
     status: 'ready',

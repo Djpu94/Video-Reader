@@ -36,6 +36,11 @@ export const TrackSchema = z.object({
   label: z.string(),
   kind: TrackKindSchema,
   isTranslatable: z.boolean(),
+  /**
+   * Traducción automática de YouTube (prompt 11): `lang` es el idioma al que traduce y este, el
+   * de la pista original.
+   */
+  translatedFrom: z.string().min(1).optional(),
 });
 export type Track = z.infer<typeof TrackSchema>;
 

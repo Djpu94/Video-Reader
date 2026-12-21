@@ -5,13 +5,19 @@ import { expect, test } from './fixtures';
 const WATCH = `https://www.youtube.com/watch?v=${VIDEO_ID}`;
 const HELLO = 'Hello there, how are you?';
 
-/** Voz simulada (sin audio): cada locución deja trazas "[Lee YouTube voz] start|end|cancel …". */
+/**
+ * Voz simulada (sin audio): cada locución deja trazas "[Lee YouTube voz] start|end|cancel …".
+ * Sin traducción: estas pruebas leen las frases en inglés tal cual.
+ */
 async function useFakeSpeech(context: BrowserContext, extensionId: string) {
   const page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await page.evaluate(() =>
-    chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } }),
-  );
+  await page.evaluate(async () => {
+    await chrome.storage.local.set({ 'lee-youtube:debug': { fakeSpeech: true } });
+    await chrome.storage.sync.set({
+      settings: { schemaVersion: 3, translate: { enabled: false, target: 'es' } },
+    });
+  });
   return page;
 }
 

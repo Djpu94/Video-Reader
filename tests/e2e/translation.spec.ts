@@ -53,11 +53,9 @@ test('un vídeo en inglés se lee en español; la segunda vez, desde la caché',
   await page.goto(WATCH);
   await expect.poll(() => page.evaluate(() => window.__leeyt?.state().status)).toBe('ready');
 
-  // Interruptor "Traducir a español" en el popup.
+  // Prompt 11: se lee en el idioma de la persona (Chrome en español) sin tocar nada.
   const popup = await popupFor(context, extensionId);
   const toggle = popup.getByRole('switch', { name: 'Traducir a español' });
-  await expect(toggle).not.toBeChecked();
-  await toggle.click();
   await expect(toggle).toBeChecked();
   await expect(popup.getByTestId('translate-status')).toContainText(
     'Listo para traducir sin conexión · simulado',
@@ -88,10 +86,10 @@ test('las frases salen con los tiempos originales', async ({ context, extensionI
     tracks: [{ languageCode: 'en', name: 'English' }],
     playableMedia: true,
   });
+  // La traducción al idioma de la persona viene activada.
   const opts = await context.newPage();
   await opts.goto(`chrome-extension://${extensionId}/options.html#traduccion`);
-  await opts.getByRole('switch', { name: 'Traducir a español' }).click();
-  await expect(opts.getByTestId('save-state')).toContainText('Guardado');
+  await expect(opts.getByRole('switch', { name: 'Traducir a español' })).toBeChecked();
 
   const page = await context.newPage();
   const starts: { text: string; at: number }[] = [];

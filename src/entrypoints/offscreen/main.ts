@@ -3,7 +3,7 @@ import { createRouter, notify } from '@/lib/messaging/bus';
 import { OFFSCREEN_PORT, type PortLike } from '@/lib/offscreen/jobs';
 import { createJobServer } from '@/lib/offscreen/server';
 import { htmlAudioOutput } from '@/lib/speech/neural/audio-output';
-import { createBrowserPiperRuntime } from '@/lib/speech/neural/onnx-runtime';
+import { createBrowserNeuralRuntime } from '@/lib/speech/neural/onnx-runtime';
 import { NeuralSpeechService } from '@/lib/speech/neural/service';
 import { opfsFileStore, VoiceStore } from '@/lib/speech/neural/voice-store';
 import { WorkerBergamotEngine } from '@/lib/translation/bergamot/engine';
@@ -47,7 +47,7 @@ const service = new TranslationService({
 const neuralSpeech = new NeuralSpeechService({
   store: new VoiceStore({ files: opfsFileStore() }),
   createRuntime: (phonemizerData) =>
-    createBrowserPiperRuntime({
+    createBrowserNeuralRuntime({
       phonemizerData,
       assetUrl: (path) => new URL(path, location.origin).href,
     }),

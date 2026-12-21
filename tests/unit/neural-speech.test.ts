@@ -13,7 +13,7 @@ import { SwitchableSpeech } from '@/lib/speech/switchable';
 import { isAbortError } from '@/lib/util/async';
 import {
   FakeAudioOutput,
-  FakePiperRuntime,
+  FakeNeuralRuntime,
   memoryFileStore,
   PIPER_CONFIG,
   testCatalog,
@@ -34,7 +34,7 @@ const request = (patch: Partial<SpeechRequest> = {}): SpeechRequest => ({
 
 describe('PiperVoice', () => {
   it('más velocidad = fonemas más cortos (length_scale / rate), dentro de 0,5–2', async () => {
-    const runtime = new FakePiperRuntime();
+    const runtime = new FakeNeuralRuntime();
     const voice = await PiperVoice.load(new ArrayBuffer(1), PIPER_CONFIG, runtime);
 
     await voice.synthesize('hola', 2);
@@ -44,7 +44,7 @@ describe('PiperVoice', () => {
   });
 
   it('lo que debe sonar ya pasa delante de lo adelantado', async () => {
-    const runtime = new FakePiperRuntime();
+    const runtime = new FakeNeuralRuntime();
     const voice = await PiperVoice.load(new ArrayBuffer(1), PIPER_CONFIG, runtime);
 
     const ahead = [voice.synthesize('a', 1), voice.synthesize('bb', 1)];
@@ -56,7 +56,7 @@ describe('PiperVoice', () => {
   });
 
   it('rechaza una configuración inválida con un mensaje claro', async () => {
-    await expect(PiperVoice.load(new ArrayBuffer(1), {}, new FakePiperRuntime())).rejects.toThrow(
+    await expect(PiperVoice.load(new ArrayBuffer(1), {}, new FakeNeuralRuntime())).rejects.toThrow(
       'La configuración de la voz no es válida',
     );
   });
@@ -78,13 +78,19 @@ describe('encodeWav', () => {
 
 /** Servicio del offscreen con almacén y runtime falsos; `load` se puede sustituir. */
 function service(load?: VoiceStore['load']) {
-  const runtime = new FakePiperRuntime();
+  const runtime = new FakeNeuralRuntime();
   const output = new FakeAudioOutput();
   const store = {
     load:
       load ??
-      (async () => ({ entry: {} as never, model: new ArrayBuffer(1), config: PIPER_CONFIG })),
+      (async () => ({
+        engine: 'piper' as const,
+        entry: {} as never,
+        model: new ArrayBuffer(1),
+        config: PIPER_CONFIG,
+      })),
     loadPhonemizerData: async () => new ArrayBuffer(1),
+    loadKokoroModel: async () => new ArrayBuffer(1),
   };
   const svc = new NeuralSpeechService({ store, createRuntime: async () => runtime, output });
   return { svc, runtime, output };
@@ -262,7 +268,7 @@ async function wiredToOffscreen(corruptModel: boolean) {
   const output = new FakeAudioOutput();
   const svc = new NeuralSpeechService({
     store,
-    createRuntime: async () => new FakePiperRuntime(),
+    createRuntime: async () => new FakeNeuralRuntime(),
     output,
   });
   const serveJobs = createJobServer({ tts: (payload, { signal }) => svc.handle(payload, signal) });

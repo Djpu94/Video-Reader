@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import type { KokoroSession } from './kokoro';
 
 /*
  * Síntesis Piper (VITS): texto → IDs de fonemas (eSpeak NG) → modelo ONNX → muestras PCM.
  * Aquí solo vive la lógica; el runtime real (onnxruntime-web + fonemizador WASM) se inyecta, así
- * los tests usan uno falso.
+ * los tests usan uno falso. Kokoro (prompt 11, kokoro.ts) comparte el runtime y la cola.
  */
 
 /** Lo que se usa del `.onnx.json` de cada voz. */
@@ -39,10 +40,18 @@ export interface PiperSession {
   release(): Promise<void>;
 }
 
-/** Lo que el motor necesita del entorno (navegador real o dobles). */
-export interface PiperRuntime {
+/** Lo que los motores necesitan del entorno (navegador real o dobles). */
+export interface NeuralRuntime {
   phonemeIds(text: string, espeakVoice: string): Promise<number[]>;
   createSession(model: ArrayBuffer): Promise<PiperSession>;
+  createKokoroSession(model: ArrayBuffer): Promise<KokoroSession>;
+}
+
+/** Una voz natural cargada (Piper o Kokoro). */
+export interface NeuralVoice {
+  readonly backend: Backend;
+  synthesize(text: string, rate: number, priority?: SynthesisPriority): Promise<SynthesizedAudio>;
+  release(): Promise<void>;
 }
 
 /** Más velocidad = fonemas más cortos. Fuera de este rango la voz se degrada; el resto lo hace el reproductor. */
@@ -58,15 +67,45 @@ interface SynthesisTask {
   reject: (error: unknown) => void;
 }
 
-/** Una voz Piper lista para sintetizar. Las síntesis van de una en una (ONNX no admite paralelas). */
-export class PiperVoice {
-  readonly #config: PiperConfig;
-  readonly #runtime: PiperRuntime;
-  readonly #session: PiperSession;
+/** Síntesis de una en una (ONNX no admite paralelas); lo que debe sonar ya pasa delante. */
+export class SynthesisQueue {
   readonly #tasks: SynthesisTask[] = [];
   #isRunning = false;
 
-  private constructor(config: PiperConfig, runtime: PiperRuntime, session: PiperSession) {
+  add(
+    run: () => Promise<SynthesizedAudio>,
+    priority: SynthesisPriority,
+  ): Promise<SynthesizedAudio> {
+    return new Promise((resolve, reject) => {
+      const task = { run, resolve, reject };
+      if (priority === 'now') this.#tasks.unshift(task);
+      else this.#tasks.push(task);
+      void this.#drain();
+    });
+  }
+
+  async #drain(): Promise<void> {
+    if (this.#isRunning) return;
+    this.#isRunning = true;
+    for (let task = this.#tasks.shift(); task; task = this.#tasks.shift()) {
+      try {
+        task.resolve(await task.run());
+      } catch (error) {
+        task.reject(error);
+      }
+    }
+    this.#isRunning = false;
+  }
+}
+
+/** Una voz Piper lista para sintetizar. */
+export class PiperVoice implements NeuralVoice {
+  readonly #config: PiperConfig;
+  readonly #runtime: NeuralRuntime;
+  readonly #session: PiperSession;
+  readonly #queue = new SynthesisQueue();
+
+  private constructor(config: PiperConfig, runtime: NeuralRuntime, session: PiperSession) {
     this.#config = config;
     this.#runtime = runtime;
     this.#session = session;
@@ -76,7 +115,7 @@ export class PiperVoice {
   static async load(
     model: ArrayBuffer,
     config: unknown,
-    runtime: PiperRuntime,
+    runtime: NeuralRuntime,
   ): Promise<PiperVoice> {
     const parsed = PiperConfigSchema.safeParse(config);
     if (!parsed.success) throw new Error('La configuración de la voz no es válida');
@@ -94,29 +133,11 @@ export class PiperVoice {
     rate: number,
     priority: SynthesisPriority = 'ahead',
   ): Promise<SynthesizedAudio> {
-    return new Promise((resolve, reject) => {
-      const task = { run: () => this.#synthesizeNow(text, rate), resolve, reject };
-      if (priority === 'now') this.#tasks.unshift(task);
-      else this.#tasks.push(task);
-      void this.#drain();
-    });
+    return this.#queue.add(() => this.#synthesizeNow(text, rate), priority);
   }
 
   release(): Promise<void> {
     return this.#session.release();
-  }
-
-  async #drain(): Promise<void> {
-    if (this.#isRunning) return;
-    this.#isRunning = true;
-    for (let task = this.#tasks.shift(); task; task = this.#tasks.shift()) {
-      try {
-        task.resolve(await task.run());
-      } catch (error) {
-        task.reject(error);
-      }
-    }
-    this.#isRunning = false;
   }
 
   async #synthesizeNow(text: string, rate: number): Promise<SynthesizedAudio> {

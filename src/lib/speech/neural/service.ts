@@ -1,12 +1,21 @@
 import { JobError } from '../../offscreen/jobs';
 import type { AudioOutput } from './audio-output';
-import { durationMsOf, type PiperRuntime, PiperVoice, type SynthesizedAudio } from './engine';
+import {
+  durationMsOf,
+  type NeuralRuntime,
+  type NeuralVoice,
+  PiperVoice,
+  type SynthesizedAudio,
+} from './engine';
+import { type KokoroSession, KokoroVoice } from './kokoro';
 import { TTS_ERRORS, type TtsChunk, type TtsPayload } from './protocol';
 import { CorruptVoiceError, MissingVoiceError, type VoiceStore } from './voice-store';
 
 /*
  * Voz neuronal en el documento offscreen: una voz cargada a la vez, clips ya sintetizados en una
  * caché pequeña y una sola síntesis en curso (lo que debe sonar ya pasa delante de lo adelantado).
+ * Kokoro (prompt 11): su modelo se carga una vez y lo comparten sus voces; al pasar a una voz
+ * Piper se suelta para no tener dos modelos en memoria.
  */
 
 /** Clips guardados: las próximas frases y algunas ya dichas (repetir tras una pausa es inmediato). */
@@ -20,16 +29,17 @@ interface Clip {
 }
 
 export interface NeuralSpeechServiceDeps {
-  store: Pick<VoiceStore, 'load' | 'loadPhonemizerData'>;
-  createRuntime: (phonemizerData: ArrayBuffer) => Promise<PiperRuntime>;
+  store: Pick<VoiceStore, 'load' | 'loadPhonemizerData' | 'loadKokoroModel'>;
+  createRuntime: (phonemizerData: ArrayBuffer) => Promise<NeuralRuntime>;
   output: AudioOutput;
   logger?: Pick<Console, 'info' | 'warn'>;
 }
 
 export class NeuralSpeechService {
   readonly #deps: NeuralSpeechServiceDeps;
-  #runtime: Promise<PiperRuntime> | undefined;
-  #voice: { id: string; loading: Promise<PiperVoice> } | undefined;
+  #runtime: Promise<NeuralRuntime> | undefined;
+  #voice: { id: string; loading: Promise<NeuralVoice> } | undefined;
+  #kokoro: Promise<KokoroSession> | undefined;
   readonly #clips = new Map<string, Promise<Clip>>();
 
   constructor(deps: NeuralSpeechServiceDeps) {
@@ -101,7 +111,7 @@ export class NeuralSpeechService {
   }
 
   /** La voz pedida, cargándola si hace falta (y soltando la anterior). */
-  #loadVoice(voiceId: string): Promise<PiperVoice> {
+  #loadVoice(voiceId: string): Promise<NeuralVoice> {
     if (this.#voice?.id === voiceId) return this.#voice.loading;
     const previous = this.#voice;
     if (previous) void previous.loading.then((voice) => voice.release()).catch(() => undefined);
@@ -114,14 +124,22 @@ export class NeuralSpeechService {
     return loading;
   }
 
-  async #createVoice(voiceId: string): Promise<PiperVoice> {
+  async #createVoice(voiceId: string): Promise<NeuralVoice> {
     const started = performance.now();
     try {
-      const [runtime, { model, config }] = await Promise.all([
+      const [runtime, installed] = await Promise.all([
         this.#getRuntime(),
         this.#deps.store.load(voiceId),
       ]);
-      const voice = await PiperVoice.load(model, config, runtime);
+      let voice: NeuralVoice;
+      if (installed.engine === 'kokoro') {
+        const { lang, espeak } = installed.entry;
+        const session = await this.#getKokoro(runtime);
+        voice = new KokoroVoice({ lang, espeak }, installed.style, runtime, session);
+      } else {
+        this.#releaseKokoro();
+        voice = await PiperVoice.load(installed.model, installed.config, runtime);
+      }
       this.#deps.logger?.info(
         `[Lee YouTube voz neuronal] ${voiceId} lista (${voice.backend}) en ${Math.round(performance.now() - started)} ms`,
       );
@@ -131,7 +149,26 @@ export class NeuralSpeechService {
     }
   }
 
-  #getRuntime(): Promise<PiperRuntime> {
+  /** Sesión del modelo Kokoro, creada una vez para todas sus voces. */
+  #getKokoro(runtime: NeuralRuntime): Promise<KokoroSession> {
+    if (this.#kokoro) return this.#kokoro;
+    const loading = this.#deps.store
+      .loadKokoroModel()
+      .then((model) => runtime.createKokoroSession(model));
+    this.#kokoro = loading;
+    loading.catch(() => {
+      if (this.#kokoro === loading) this.#kokoro = undefined; // reintentar la próxima vez
+    });
+    return loading;
+  }
+
+  #releaseKokoro() {
+    const loading = this.#kokoro;
+    this.#kokoro = undefined;
+    void loading?.then((session) => session.release()).catch(() => undefined);
+  }
+
+  #getRuntime(): Promise<NeuralRuntime> {
     this.#runtime ??= this.#deps.store
       .loadPhonemizerData()
       .then((data) => this.#deps.createRuntime(data));

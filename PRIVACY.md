@@ -32,10 +32,13 @@ La extensión solo se conecta a:
 - **youtube.com** (la página que ya estás viendo) para leer los subtítulos del vídeo, e
   **i.ytimg.com** para la miniatura del vídeo en el popup.
 - **bergamot.s3.amazonaws.com**, **huggingface.co** y **cdn.jsdelivr.net**, solo cuando eliges
-  descargar un paquete de traducción o una voz natural. Son descargas de archivos públicos: no
-  llevan ningún dato tuyo ni identificadores.
+  descargar un paquete de traducción o una voz natural (Piper o Kokoro). Son descargas de archivos
+  públicos: no llevan ningún dato tuyo ni identificadores.
 
-Si usas el Traductor integrado de Chrome, lo gestiona Chrome en tu equipo.
+Si usas el Traductor integrado de Chrome, lo gestiona Chrome en tu equipo. Si no hay traducción
+local a tu idioma, se usa la traducción automática de subtítulos de YouTube: la pide el propio
+reproductor de YouTube, igual que cuando eliges «Traducir automáticamente» en él. Con la lectura
+apagada no se buscan subtítulos.
 
 ### Permisos
 
@@ -93,10 +96,13 @@ The extension only connects to:
 - **youtube.com** (the page you are already watching) to read the video’s subtitles, and
   **i.ytimg.com** for the video thumbnail in the popup.
 - **bergamot.s3.amazonaws.com**, **huggingface.co** and **cdn.jsdelivr.net**, only when you
-  choose to download a translation package or a natural voice. These are downloads of public
-  files: they carry none of your data and no identifiers.
+  choose to download a translation package or a natural voice (Piper or Kokoro). These are
+  downloads of public files: they carry none of your data and no identifiers.
 
-If you use Chrome’s built-in Translator, Chrome handles it on your device.
+If you use Chrome’s built-in Translator, Chrome handles it on your device. If there is no local
+translation into your language, YouTube’s automatic subtitle translation is used: the YouTube
+player itself requests it, just as when you choose “Auto-translate” in it. With reading off, no
+subtitles are fetched.
 
 ### Permissions
 

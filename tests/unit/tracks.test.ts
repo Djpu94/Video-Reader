@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import type { Track } from '@/lib/contracts';
 import {
   chooseTrack,
   playerResponseVideoId,
   tracksFromPlayerResponse,
+  youtubeTranslation,
 } from '@/lib/subtitles/tracks';
+import { readingLangFor, sameYoutubeLang, youtubeLangCode } from '@/lib/translation/langs';
 import { fixtureJson } from './fixtures';
 
 const multi = () => fixtureJson('player-response-multi.json');
@@ -51,5 +54,58 @@ describe('chooseTrack', () => {
       '.de-DE',
     );
     expect(chooseTrack([])).toBeUndefined();
+  });
+  it('sin manual en el idioma de la persona, la automática en ese idioma', () => {
+    const auto = (lang: string): Track => ({
+      id: `a.${lang}`,
+      lang,
+      label: lang,
+      kind: 'auto',
+      isTranslatable: true,
+    });
+    const manualEn: Track = { ...auto('en'), id: '.en', kind: 'manual' };
+    expect(chooseTrack([manualEn, auto('en'), auto('es')], 'es')?.id).toBe('a.es');
+    // Sin pista en francés: la del idioma hablado (se traduce después).
+    expect(chooseTrack([manualEn, auto('es')], 'fr')?.id).toBe('a.es');
+  });
+});
+
+describe('youtubeTranslation', () => {
+  const EN: Track = {
+    id: 'a.en',
+    lang: 'en',
+    label: 'English',
+    kind: 'auto',
+    isTranslatable: true,
+  };
+  it('la misma pista traducida al idioma pedido', () => {
+    expect(youtubeTranslation(EN, 'es')).toEqual({
+      id: 'a.en>es',
+      lang: 'es',
+      label: 'English',
+      kind: 'auto',
+      isTranslatable: false,
+      translatedFrom: 'en',
+    });
+  });
+  it('no traduce si YouTube no lo permite, ya está en ese idioma o ya es una traducción', () => {
+    expect(youtubeTranslation({ ...EN, isTranslatable: false }, 'es')).toBeUndefined();
+    expect(youtubeTranslation(EN, 'en-GB')).toBeUndefined();
+    const translated = youtubeTranslation(EN, 'es');
+    expect(translated && youtubeTranslation(translated, 'fr')).toBeUndefined();
+  });
+});
+
+describe('idiomas de lectura', () => {
+  it('el idioma de Chrome, sea cual sea; el chino distingue escritura', () => {
+    expect(readingLangFor('pt-BR')).toBe('pt');
+    expect(readingLangFor('fr')).toBe('fr');
+    expect(readingLangFor('zh-TW')).toBe('zh-Hant');
+    expect(readingLangFor('zh-CN')).toBe('zh-Hans');
+  });
+  it('códigos antiguos de YouTube (iw = he)', () => {
+    expect(youtubeLangCode('he')).toBe('iw');
+    expect(youtubeLangCode('es')).toBe('es');
+    expect(sameYoutubeLang('iw', 'he')).toBe(true);
   });
 });

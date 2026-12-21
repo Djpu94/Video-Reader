@@ -1,5 +1,6 @@
 import type { Track } from '../contracts';
 import { playerResponseVideoId } from '../subtitles/tracks';
+import { youtubeLangCode } from '../translation/langs';
 import { pollUntil } from '../util/async';
 
 /*
@@ -87,15 +88,28 @@ export function currentTimeMs(doc: Document = document): number {
 interface PlayerCaptionTrack {
   languageCode?: string;
   kind?: string;
+  /** Traducción automática de YouTube (prompt 11). */
+  translationLanguage?: { languageCode?: string } | null;
 }
 
 function trackOption(track: Track): PlayerCaptionTrack {
-  return { languageCode: track.lang, ...(track.kind === 'auto' ? { kind: 'asr' } : {}) };
+  return {
+    languageCode: track.translatedFrom ?? track.lang,
+    ...(track.kind === 'auto' ? { kind: 'asr' } : {}),
+    ...(track.translatedFrom
+      ? { translationLanguage: { languageCode: youtubeLangCode(track.lang) } }
+      : {}),
+  };
 }
 
 function isTrackSelected(current: unknown, track: Track): boolean {
   const c = current as PlayerCaptionTrack | null | undefined;
-  return c?.languageCode === track.lang && (c.kind === 'asr') === (track.kind === 'auto');
+  const translation = c?.translationLanguage?.languageCode;
+  return (
+    c?.languageCode === (track.translatedFrom ?? track.lang) &&
+    (c.kind === 'asr') === (track.kind === 'auto') &&
+    translation === (track.translatedFrom ? youtubeLangCode(track.lang) : undefined)
+  );
 }
 
 /**

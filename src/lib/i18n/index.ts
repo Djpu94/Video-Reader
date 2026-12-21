@@ -1,3 +1,4 @@
+import { readingLangFor } from '../translation/langs';
 import { en } from './en';
 import { es } from './es';
 
@@ -47,6 +48,12 @@ export function localeFor(tag: string | undefined): UiLocale {
 
 /** Sin chrome.i18n (MAIN world, tests unitarios) los textos salen en español. */
 export const UI_LOCALE: UiLocale = localeFor(native?.getUILanguage() ?? 'es');
+
+/**
+ * Idioma de la persona (prompt 11): el de Chrome, sea cual sea, aunque la interfaz de la
+ * extensión solo esté en español o inglés. Es el idioma de lectura por defecto.
+ */
+export const USER_LANG: string = readingLangFor(native?.getUILanguage() ?? 'es');
 
 /** Nombre en messages.json: solo letras, números y _ ("voice.picker.title" → "voice_picker_title"). */
 export function messageName(key: string): string {
@@ -146,6 +153,13 @@ export function languageName(lang: string | undefined): string {
 /** Nombre del idioma como etiqueta de lista: "Español (España)". */
 export function languageLabel(lang: string | undefined): string {
   return languageName(lang).replace(/^./, (c) => c.toLocaleUpperCase(UI_LOCALE));
+}
+
+/** Opciones de un selector de idiomas, en orden alfabético del idioma de la interfaz. */
+export function languageOptions(langs: readonly string[]): { value: string; label: string }[] {
+  return langs
+    .map((lang) => ({ value: lang, label: languageLabel(lang) }))
+    .sort((a, b) => a.label.localeCompare(b.label, UI_LOCALE));
 }
 
 /** Frase de muestra para oír una voz de `lang` (inglés si no hay una para ese idioma). */

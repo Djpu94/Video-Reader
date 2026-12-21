@@ -5,7 +5,14 @@ import { TrackSchema } from './media';
 export const SubtitleSourceIdSchema = z.enum(['file', 'capture', 'transcript', 'dom']);
 export type SubtitleSourceId = z.infer<typeof SubtitleSourceIdSchema>;
 
-export const SubtitlesStatusSchema = z.enum(['loading', 'ready', 'no-subtitles', 'capture-failed']);
+/** `off`: la lectura está apagada y no se buscan subtítulos (prompt 11). */
+export const SubtitlesStatusSchema = z.enum([
+  'off',
+  'loading',
+  'ready',
+  'no-subtitles',
+  'capture-failed',
+]);
 export type SubtitlesStatus = z.infer<typeof SubtitlesStatusSchema>;
 
 /**

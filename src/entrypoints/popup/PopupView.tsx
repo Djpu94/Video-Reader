@@ -62,6 +62,8 @@ export interface PopupViewProps {
   onOpenLink: (link: QuickLink) => void;
   /** Sección "Traducir a…" (con estado propio; el contenedor la conecta). */
   translate?: ComponentChildren;
+  /** Sección "Doblar el vídeo" (prompt 11; la conecta el contenedor). */
+  dubbing?: ComponentChildren;
   profile?: PopupProfile | undefined;
   onRememberProfile?: () => void;
   onForgetProfile?: () => void;
@@ -83,8 +85,15 @@ export function trackLanguage(subtitles: SubtitlesState | null): string | null {
   return lang && lang !== 'und' ? lang : null;
 }
 
-/** Idioma de la voz: el de los subtítulos del vídeo; si no se sabe, español. */
-export function readingLang(subtitles: SubtitlesState | null): string {
+/**
+ * Idioma en el que se lee: con la traducción activada, el de la persona (prompt 11); si no, el
+ * de los subtítulos del vídeo (o el de la interfaz si no se sabe).
+ */
+export function readingLang(
+  subtitles: SubtitlesState | null,
+  settings?: Pick<Settings, 'translate'> | null,
+): string {
+  if (settings?.translate.enabled) return settings.translate.target;
   return trackLanguage(subtitles) ?? UI_LOCALE;
 }
 
@@ -99,7 +108,7 @@ export function PopupView(props: PopupViewProps) {
     playback: tab.playback,
   });
   const hasSubtitles = tab.subtitles?.status === 'ready' && Boolean(tab.videoId);
-  const lang = readingLang(tab.subtitles);
+  const lang = readingLang(tab.subtitles, settings);
 
   return (
     <main class="popup" data-status={status.kind}>
@@ -138,6 +147,12 @@ export function PopupView(props: PopupViewProps) {
             </section>
           )}
           <VoiceSummary {...props} settings={settings} lang={lang} />
+          {props.dubbing && (
+            <section class="popup-section" aria-labelledby="dubbing-title">
+              <h2 id="dubbing-title">{t('dubbing.section')}</h2>
+              {props.dubbing}
+            </section>
+          )}
           <section class="popup-section">
             <Slider
               label={t('speed.label')}

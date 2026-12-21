@@ -1,8 +1,8 @@
 {
   "name": "lee-youtube",
-  "description": "Lee en voz alta los subtítulos de YouTube.",
+  "description": "Lee en voz alta los subtítulos de YouTube al ritmo del vídeo. Sin conexión y sin telemetría.",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "type": "module",
   "packageManager": "pnpm@10.34.10",
   "engines": {
@@ -17,7 +17,8 @@
     "lint:fix": "biome check --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "release": "node scripts/release.mjs"
   },
   "dependencies": {
     "@browsermt/bergamot-translator": "^0.4.9",

@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { PlaybackStateSchema } from '../contracts/playback';
 import { SubtitlesStateSchema } from '../contracts/subtitles';
-import { SpeechWordSchema, TranscriptSchema } from '../contracts/transcript';
+import {
+  SpeechWordSchema,
+  SubtitleFilePayloadSchema,
+  TranscriptSchema,
+} from '../contracts/transcript';
 import { DownloadProgressSchema } from '../translation/protocol';
 
 /*
@@ -86,6 +90,13 @@ export const MESSAGES = {
   'content/seek': def({ timeMs: z.number().int().nonnegative() }, z.null()),
   /** "Activar CC por mí": enciende los subtítulos del reproductor y reintenta la carga. */
   'content/enable-cc': def({}, z.null()),
+  /** Usar un archivo SRT/VTT para este vídeo (prompt 9); false si no hay vídeo. */
+  'content/load-subtitle-file': def(
+    { file: SubtitleFilePayloadSchema },
+    z.object({ loaded: z.boolean() }),
+  ),
+  /** Dejar el archivo y volver a los subtítulos de YouTube. */
+  'content/clear-subtitle-file': def({}, z.null()),
   // SW → offscreen
   'offscreen/ping': def({}, Pong('offscreen')),
   // SW → popup / opciones (difusión; puede no haber nadie escuchando)

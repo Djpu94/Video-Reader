@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UI_LOCALE } from '../i18n';
 
 export const SETTINGS_SCHEMA_VERSION = 2;
 
@@ -144,7 +145,8 @@ export const DEFAULT_SETTINGS: Settings = Object.freeze({
   leadMs: 150,
   ducking: true,
   dubbing: false,
-  translate: { enabled: false, target: 'es' },
+  // Traducir al idioma de la interfaz de Chrome.
+  translate: { enabled: false, target: UI_LOCALE },
   filters: DEFAULT_FILTERS.map((rule) => ({ ...rule })),
   dictionary: [],
   channelProfiles: {},

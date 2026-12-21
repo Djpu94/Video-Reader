@@ -44,3 +44,21 @@ export const SpeechWordSchema = WordRangeSchema.extend({
   translated: z.boolean(),
 });
 export type SpeechWord = z.infer<typeof SpeechWordSchema>;
+
+/** Subtítulos de un archivo SRT o VTT ya leído (prompt 9): solo tiempos y texto. */
+export const SubtitleFilePayloadSchema = z.object({
+  name: z.string().min(1).max(200),
+  cues: z
+    .array(
+      z
+        .object({
+          startMs: z.number().int().nonnegative(),
+          endMs: z.number().int().nonnegative(),
+          text: z.string().min(1).max(2_000),
+        })
+        .refine((c) => c.endMs >= c.startMs, { message: 'endMs debe ser >= startMs' }),
+    )
+    .min(1)
+    .max(20_000),
+});
+export type SubtitleFilePayload = z.infer<typeof SubtitleFilePayloadSchema>;

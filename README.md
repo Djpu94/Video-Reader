@@ -415,3 +415,41 @@ Qué se lee y cómo, por persona y por canal. Opciones → **Texto que se lee** 
    canal (velocidad general) y vuelve: el popup muestra «Perfil de …» y suena con su velocidad.
 3. Activa «Leer solo si los subtítulos (CC) están activos»: con CC apagado no se lee; enciéndelo.
 4. Activa «Modo solo audio», cambia de pestaña: la lectura sigue y la calidad baja a 144p.
+
+## Archivos, bienvenida, idiomas y publicación (prompt 9)
+
+- **Exportar la transcripción** (panel lateral → **Archivos**): SRT o TXT, con el original, la
+  traducción o ambas (`src/lib/subtitles/formats.ts`). Se descarga con un enlace `download`, sin
+  permisos extra.
+- **Cargar SRT o VTT** para el vídeo actual: el panel lee y valida el archivo, y el MAIN world lo
+  sirve con `FileSubtitleProvider` (`src/lib/subtitles/providers/file.ts`), un `SubtitleProvider`
+  más con la prioridad más alta (100) cuando hay archivo para ese vídeo. El orquestador no cambia;
+  el idioma se detecta con el texto. **Volver a los de YouTube** lo quita.
+- **Copia de los ajustes** (Opciones → **Copia y restablecer**): JSON con
+  `{ kind: 'lee-youtube/settings', exportedAt, settings }` (`src/lib/settings/backup.ts`). Al
+  importar se migra de versión y se valida con Zod **sin arreglar nada en silencio**: si un campo
+  no es válido, se avisa con el campo concreto y no cambia nada. **Restablecer** pide
+  confirmación en un diálogo.
+- **Bienvenida** de 3 pasos (`src/entrypoints/onboarding/`), que se abre al instalar y se puede
+  saltar: qué hace, voz y velocidad, y «Probar ahora» (muestra y abrir YouTube).
+- **i18n con `chrome.i18n`** (español e inglés): `es.ts` y `en.ts` tienen las mismas claves (lo
+  exige el tipo) y la build genera `_locales/{es,en}/messages.json` (`chromeMessages`). El
+  manifest (nombre, descripción, atajos y título del botón) usa `__MSG_…__`; `default_locale` es
+  `en` para quien tenga Chrome en otro idioma. Sin `chrome.i18n` (MAIN world, tests unitarios)
+  se usan los diccionarios, en español.
+- **Privacidad:** Opciones → **Privacidad** («cero telemetría», qué se guarda, a qué servidores
+  se conecta y para qué es cada permiso) y [`PRIVACY.md`](PRIVACY.md) en español e inglés.
+  Se quitó el permiso `scripting`, que no se usaba.
+- **Publicación:** iconos en `public/icon/` (generados con `node scripts/icons.mjs` desde
+  `scripts/icon.svg`), versión 1.0.0, `pnpm release` (comprueba el manifest, crea el `.zip` y su
+  `.sha256`), ficha en [`docs/store-listing.md`](docs/store-listing.md) y checklist en
+  [`docs/release-checklist.md`](docs/release-checklist.md).
+- **Pruebas:**
+  - `tests/unit/subtitle-files.test.ts`: exportar e importar un SRT da las mismas frases; también
+    VTT y bloques rotos.
+  - `backup.test.ts`: copias válidas e inválidas, y que una inválida no cambia nada.
+  - `i18n.test.ts`: mismas claves y parámetros en los dos idiomas, y nombres válidos.
+  - La E2E `tests/e2e/release.spec.ts` cubre la bienvenida, la interfaz en inglés, exportar y
+    volver a cargar un SRT y la importación inválida, con axe en cada pantalla.
+  - Los E2E arrancan Chromium en español (`--lang=es-ES`) y cierran la bienvenida salvo en su
+    propio test.

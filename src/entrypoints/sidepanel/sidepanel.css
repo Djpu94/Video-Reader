@@ -184,3 +184,44 @@ body,
     transition: background-color 80ms linear;
   }
 }
+
+/* Archivos (prompt 9) */
+.tp-files {
+  border-top: 1px solid var(--vr-border);
+  border-bottom: 1px solid var(--vr-border);
+}
+.tp-files-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 0 14px;
+}
+.tp-files-body > .vr-btn {
+  align-self: flex-start;
+}
+.tp-files-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 10px;
+}
+.tp-files-load {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--vr-border);
+}
+.tp-files-label {
+  font-weight: 600;
+}
+.tp-files-active {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.tp-files-error {
+  color: var(--vr-danger-text);
+  font-weight: 600;
+}

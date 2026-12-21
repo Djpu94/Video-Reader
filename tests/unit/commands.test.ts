@@ -14,7 +14,7 @@ describe('atajos de teclado', () => {
     expect(Object.keys(m)).toEqual(['toggle-reading', 'toggle-pause', 'speed-up', 'speed-down']);
     for (const c of Object.values(m)) {
       expect(c.suggested_key.default).toMatch(/^Alt\+Shift\+/);
-      expect(c.description.length).toBeGreaterThan(0);
+      expect(c.description).toMatch(/^__MSG_command_[a-z]+__$/);
     }
     expect(Object.keys(COMMANDS)).toHaveLength(4);
   });

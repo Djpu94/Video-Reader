@@ -19,6 +19,7 @@ function setup(over: Partial<OptionsViewProps> = {}) {
     onUpdate: vi.fn(),
     onSample: vi.fn(),
     onSay: vi.fn(),
+    data: { importError: null, onExport: vi.fn(), onImport: vi.fn(), onReset: vi.fn() },
     onChangeShortcuts: vi.fn(),
     ...over,
   };
@@ -37,6 +38,8 @@ describe('Página de opciones', () => {
       'Traducción',
       'Texto que se lee',
       'Canales',
+      'Copia y restablecer',
+      'Privacidad',
     ]);
     expect(links[1]?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { level: 2, name: 'Sincronización' })).toBeTruthy();

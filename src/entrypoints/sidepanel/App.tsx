@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import type { SpeechWord, TranscriptLine } from '@/lib/contracts';
+import { t } from '@/lib/i18n';
 import { sendToTab } from '@/lib/messaging/bus';
+import {
+  exportFileName,
+  exportTranscript,
+  MAX_SUBTITLE_FILE_BYTES,
+  parseSubtitleFile,
+  SubtitleFileError,
+} from '@/lib/subtitles/formats';
+import { downloadText, FileTooLargeError, readTextFile } from '@/lib/ui/files';
 import { deriveStatus } from '@/lib/ui/status';
 import { onUiMessage } from '@/lib/ui/ui-events';
 import { SLIDER_DEBOUNCE_MS, useSettings } from '@/lib/ui/use-settings';
@@ -20,6 +29,7 @@ export function App() {
   const currentId = useLastCueId(tab.playback?.currentCueId ?? null, transcript.videoId);
   const [paused, setPaused] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
+  const [fileError, setFileError] = useState<string | undefined>(undefined);
 
   const playbackStatus = tab.playback?.status;
   useEffect(() => {
@@ -34,6 +44,24 @@ export function App() {
     playback: tab.playback,
   });
   const tabId = tab.tabId;
+  const activeFile = tab.subtitles?.source === 'file' ? tab.subtitles.track?.label : undefined;
+
+  const loadFile = async (file: File) => {
+    if (tabId == null) return;
+    setFileError(undefined);
+    try {
+      const text = await readTextFile(file, MAX_SUBTITLE_FILE_BYTES);
+      const { cues } = parseSubtitleFile(text, file.name);
+      const name = file.name.slice(0, 200) || 'subtitulos.srt';
+      const result = await sendToTab(tabId, {
+        type: 'content/load-subtitle-file',
+        file: { name, cues },
+      });
+      if (!result.loaded) setFileError(t('files.error.noVideo'));
+    } catch (error) {
+      setFileError(fileErrorMessage(error));
+    }
+  };
 
   return (
     <PanelView
@@ -59,6 +87,27 @@ export function App() {
           (error: unknown) => console.warn('[Lee YouTube panel] salto', error),
         );
       }}
+      files={{
+        canExport: transcript.lines.length > 0,
+        hasTranslation: Boolean(transcript.translationLang),
+        canLoad: tabId != null && Boolean(tab.videoId),
+        activeFile,
+        error: fileError,
+        onExport: (format, content) =>
+          downloadText(
+            exportTranscript(transcript.lines, format, content),
+            exportFileName(tab.title, format),
+            format === 'srt' ? 'application/x-subrip' : 'text/plain',
+          ),
+        onLoadFile: (file) => void loadFile(file),
+        onClearFile: () => {
+          if (tabId == null) return;
+          setFileError(undefined);
+          void sendToTab(tabId, { type: 'content/clear-subtitle-file' }).catch((error: unknown) =>
+            console.warn('[Lee YouTube panel] quitar archivo', error),
+          );
+        },
+      }}
       onEnableCc={() => {
         if (tabId == null) return;
         setBusy(true);
@@ -68,6 +117,14 @@ export function App() {
       }}
     />
   );
+}
+
+/** Mensaje claro para la persona según por qué no se pudo usar el archivo. */
+function fileErrorMessage(error: unknown): string {
+  if (error instanceof SubtitleFileError) return t('files.error.empty');
+  if (error instanceof FileTooLargeError) return t('files.error.tooBig');
+  console.warn('[Lee YouTube panel] archivo de subtítulos', error);
+  return t('files.error.read');
 }
 
 /** Transcripción de la pestaña: completa la primera vez y después solo los cambios. */

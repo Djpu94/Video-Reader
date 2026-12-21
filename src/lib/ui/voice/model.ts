@@ -1,5 +1,5 @@
 import type { Voice } from '../../contracts';
-import { languageLabel, languageName } from '../../i18n';
+import { languageLabel, languageName, UI_LOCALE } from '../../i18n';
 import type { Settings } from '../../settings/schema';
 import { lookupByLang } from '../../speech/voices';
 
@@ -10,14 +10,14 @@ export function voicesFor(voices: readonly Voice[], lang: string): Voice[] {
   const b = baseLang(lang);
   return voices
     .filter((v) => baseLang(v.lang) === b)
-    .sort((a, z) => a.name.localeCompare(z.name, 'es'));
+    .sort((a, z) => a.name.localeCompare(z.name, UI_LOCALE));
 }
 
 /** Idiomas base con al menos una voz (más `extra`), ordenados por su nombre en español. */
 export function languagesOf(voices: readonly Voice[], extra?: string): string[] {
   const set = new Set(voices.map((v) => baseLang(v.lang)));
   if (extra) set.add(baseLang(extra));
-  return [...set].sort((a, z) => languageName(a).localeCompare(languageName(z), 'es'));
+  return [...set].sort((a, z) => languageName(a).localeCompare(languageName(z), UI_LOCALE));
 }
 
 export const chosenVoiceId = (s: Settings, lang: string) => lookupByLang(s.voiceByLang, lang);

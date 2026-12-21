@@ -10,6 +10,7 @@ import {
 import { Notice } from '@/lib/ui/components/Notice';
 import { StatusPill } from '@/lib/ui/components/StatusPill';
 import type { StatusView } from '@/lib/ui/status';
+import { FileTools, type FileToolsProps } from './FileTools';
 import { TranscriptList } from './TranscriptList';
 import {
   searchLines,
@@ -33,6 +34,8 @@ export interface PanelViewProps {
   onTogglePause: () => void;
   onSeek: (line: TranscriptLine) => void;
   onEnableCc: () => void;
+  /** Exportar la transcripción y cargar un archivo de subtítulos. */
+  files: FileToolsProps;
 }
 
 /** Panel lateral: estado, controles rápidos, búsqueda y la transcripción navegable. */
@@ -97,6 +100,8 @@ export function PanelView(props: PanelViewProps) {
           onTogglePause={props.onTogglePause}
         />
       )}
+
+      <FileTools {...props.files} />
 
       {transcript.lines.length > 0 && (
         <>

@@ -206,6 +206,15 @@ export default defineContentScript({
         if (video) video.currentTime = timeMs / 1000;
         return null;
       },
+      'content/load-subtitle-file': ({ file }) => {
+        if (!videoId) return { loaded: false };
+        bridge.send({ type: 'isolated/subtitle-file', videoId, file });
+        return { loaded: true };
+      },
+      'content/clear-subtitle-file': () => {
+        if (videoId) bridge.send({ type: 'isolated/subtitle-file', videoId, file: null });
+        return null;
+      },
       'content/announce': ({ text }) => {
         button?.announce(text);
         return null;

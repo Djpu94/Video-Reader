@@ -78,6 +78,11 @@ export async function saveMigratedSettings(): Promise<void> {
   await save(await getSettings());
 }
 
+/** Sustituye todos los ajustes (importar una copia). Lanza si no son válidos. */
+export async function replaceSettings(settings: Settings): Promise<void> {
+  await save(SettingsSchema.parse(settings));
+}
+
 export async function resetSettings(): Promise<void> {
   await Promise.all([
     browser.storage.sync.remove(SETTINGS_STORAGE_KEY),

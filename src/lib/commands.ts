@@ -1,4 +1,4 @@
-import { formatSpeed, t } from './i18n';
+import { formatSpeed, type MessageKey, messageName, t } from './i18n';
 import { type Settings, type SettingsPatch, USER_RANGES } from './settings/schema';
 
 /*
@@ -6,11 +6,11 @@ import { type Settings, type SettingsPatch, USER_RANGES } from './settings/schem
  * chrome://extensions/shortcuts.
  */
 export const COMMANDS = {
-  'toggle-reading': { key: 'Alt+Shift+L', description: t('command.toggle') },
-  'toggle-pause': { key: 'Alt+Shift+P', description: t('command.pause') },
-  'speed-up': { key: 'Alt+Shift+Period', description: t('command.faster') },
-  'speed-down': { key: 'Alt+Shift+Comma', description: t('command.slower') },
-} as const;
+  'toggle-reading': { key: 'Alt+Shift+L', message: 'command.toggle' },
+  'toggle-pause': { key: 'Alt+Shift+P', message: 'command.pause' },
+  'speed-up': { key: 'Alt+Shift+Period', message: 'command.faster' },
+  'speed-down': { key: 'Alt+Shift+Comma', message: 'command.slower' },
+} as const satisfies Record<string, { key: string; message: MessageKey }>;
 
 export type CommandName = keyof typeof COMMANDS;
 
@@ -18,12 +18,15 @@ export function isCommandName(name: string): name is CommandName {
   return Object.hasOwn(COMMANDS, name);
 }
 
-/** Bloque `commands` del manifest. */
+/** Descripción del atajo en el idioma de la interfaz. */
+export const commandDescription = (name: CommandName) => t(COMMANDS[name].message);
+
+/** Bloque `commands` del manifest (descripción traducida por chrome.i18n). */
 export function manifestCommands() {
   return Object.fromEntries(
     Object.entries(COMMANDS).map(([name, c]) => [
       name,
-      { suggested_key: { default: c.key }, description: c.description },
+      { suggested_key: { default: c.key }, description: `__MSG_${messageName(c.message)}__` },
     ]),
   );
 }

@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { type BrowserContext, test as base, chromium } from '@playwright/test';
 
-const EXTENSION_PATH = path.resolve(import.meta.dirname, '../../.output/chrome-mv3');
+export const EXTENSION_PATH = path.resolve(import.meta.dirname, '../../.output/chrome-mv3');
+
+interface Options {
+  /** La bienvenida se abre sola al instalar; se cierra salvo en sus propios tests. */
+  keepOnboarding: boolean;
+}
 
 interface Fixtures {
   userDataDir: string;
@@ -13,8 +18,10 @@ interface Fixtures {
   relaunch: () => Promise<BrowserContext>;
 }
 
-async function launch(userDataDir: string): Promise<BrowserContext> {
+export async function launch(userDataDir: string, lang = 'es-ES'): Promise<BrowserContext> {
   return chromium.launchPersistentContext(userDataDir, {
+    // Idioma de la interfaz de Chrome: el de chrome.i18n (los textos de los tests están en español).
+    locale: lang,
     channel: 'chromium', // el headless nuevo admite extensiones
     headless: !process.env.HEADED,
     args: [
@@ -22,11 +29,13 @@ async function launch(userDataDir: string): Promise<BrowserContext> {
       `--load-extension=${EXTENSION_PATH}`,
       // El <video> de la página simulada se reproduce sin gesto del usuario.
       '--autoplay-policy=no-user-gesture-required',
+      `--lang=${lang}`,
     ],
   });
 }
 
-export const test = base.extend<Fixtures>({
+export const test = base.extend<Options & Fixtures>({
+  keepOnboarding: [false, { option: true }],
   // biome-ignore lint/correctness/noEmptyPattern: firma de fixtures de Playwright
   userDataDir: async ({}, use) => {
     if (!existsSync(path.join(EXTENSION_PATH, 'manifest.json'))) {
@@ -36,8 +45,16 @@ export const test = base.extend<Fixtures>({
     await use(dir);
     rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   },
-  context: async ({ userDataDir }, use) => {
+  context: async ({ userDataDir, keepOnboarding }, use) => {
     const context = await launch(userDataDir);
+    if (!keepOnboarding) {
+      context.on('page', (page) => {
+        void page
+          .waitForURL(/\/onboarding\.html/, { timeout: 10_000 })
+          .then(() => page.close())
+          .catch(() => undefined); // otra página: se deja
+      });
+    }
     await use(context);
     await context.close();
   },

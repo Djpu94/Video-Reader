@@ -1,7 +1,9 @@
 import { browser } from 'wxt/browser';
 import { defineBackground } from 'wxt/utils/define-background';
+import { isCommandName, nextSpeed } from '@/lib/commands';
+import { formatSpeed, t } from '@/lib/i18n';
 import { createRouter, sendMessage, sendToTab } from '@/lib/messaging/bus';
-import { migrateSettings, SETTINGS_STORAGE_KEY } from '@/lib/settings';
+import { getSettings, migrateSettings, SETTINGS_STORAGE_KEY, updateSettings } from '@/lib/settings';
 
 export default defineBackground({
   type: 'module',
@@ -45,6 +47,11 @@ export default defineBackground({
       },
     }).listen();
 
+    // Atajos de teclado. El aviso aparece sobre el vídeo de la pestaña (si es YouTube).
+    browser.commands.onCommand.addListener((command, tab) => {
+      if (isCommandName(command)) void runCommand(command, tab?.id);
+    });
+
     // Al instalar/actualizar, guardar los settings ya migrados (aplica migraciones de esquema).
     browser.runtime.onInstalled.addListener(async () => {
       const stored = await browser.storage.sync.get(SETTINGS_STORAGE_KEY);
@@ -54,3 +61,45 @@ export default defineBackground({
     });
   },
 });
+
+async function activeTabId(): Promise<number | undefined> {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
+  return tab?.id;
+}
+
+function announce(tabId: number | undefined, text: string) {
+  if (tabId === undefined) return;
+  sendToTab(tabId, { type: 'content/announce', text }).catch(() => {}); // no es YouTube
+}
+
+async function runCommand(
+  command: 'toggle-reading' | 'toggle-pause' | 'speed-up' | 'speed-down',
+  fromTab: number | undefined,
+): Promise<void> {
+  const tabId = fromTab ?? (await activeTabId());
+  try {
+    switch (command) {
+      case 'toggle-reading': {
+        const { enabled } = await updateSettings({ enabled: !(await getSettings()).enabled });
+        announce(tabId, t(enabled ? 'announce.on' : 'announce.off'));
+        break;
+      }
+      case 'speed-up':
+      case 'speed-down': {
+        const current = await getSettings();
+        const speed = nextSpeed(current.speed, command === 'speed-up' ? 1 : -1);
+        if (speed !== current.speed) await updateSettings({ speed });
+        announce(tabId, t('announce.speed', { value: formatSpeed(speed) }));
+        break;
+      }
+      case 'toggle-pause': {
+        if (tabId === undefined) return;
+        const { paused } = await sendToTab(tabId, { type: 'content/toggle-pause' });
+        if (paused !== null) announce(tabId, t(paused ? 'announce.paused' : 'announce.playing'));
+        break;
+      }
+    }
+  } catch (error) {
+    console.debug('[Lee YouTube SW] atajo sin efecto', command, error);
+  }
+}

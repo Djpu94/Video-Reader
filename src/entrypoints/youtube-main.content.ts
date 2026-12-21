@@ -8,7 +8,7 @@ import { createCaptureProvider } from '@/lib/subtitles/providers/capture';
 import { createDomProvider } from '@/lib/subtitles/providers/dom';
 import { createTranscriptProvider } from '@/lib/subtitles/providers/transcript';
 import { pollUntil } from '@/lib/util/async';
-import { getPlayer, getPlayerResponse } from '@/lib/youtube/player';
+import { captionsButton, captionsOn, getPlayer, getPlayerResponse } from '@/lib/youtube/player';
 import { watchVideoId } from '@/lib/youtube/video-id';
 
 /**
@@ -56,6 +56,10 @@ export default defineContentScript({
             void orchestrator.selectTrack(msg.trackId);
             break;
           case 'isolated/reload-subtitles':
+            void orchestrator.reload();
+            break;
+          case 'isolated/enable-cc':
+            if (!captionsOn()) captionsButton()?.click();
             void orchestrator.reload();
             break;
           case 'isolated/get-cues': {

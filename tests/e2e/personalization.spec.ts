@@ -124,7 +124,9 @@ test('cambiar la velocidad en un canal ofrece recordarla; el perfil aparece en o
 
   const stored = await popup.evaluate(() => chrome.storage.local.get('settings'));
   expect(stored.settings).toMatchObject({
-    channelProfiles: { [CHANNEL.channelId]: { name: CHANNEL.author, speed: 1.1 } },
+    channelProfiles: {
+      [CHANNEL.channelId]: { name: CHANNEL.author, speed: 1.1 },
+    },
   });
 
   const options = await context.newPage();

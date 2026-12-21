@@ -1,4 +1,5 @@
 ---
+
 name: ui-ux-design
 description: UI/UX de Lee YouTube — tokens de diseño (claro/oscuro), accesibilidad WCAG 2.2 AA, copy en español llano, estados de interfaz y patrones del popup, la página de opciones y el botón del reproductor. Úsala al diseñar, maquetar o revisar cualquier cambio visual o de texto. Keywords: UI, UX, design tokens, CSS variables, WCAG, accessibility, contrast, focus, dark mode, copy, empty state, error state, i18n.
 ---
@@ -6,6 +7,7 @@ description: UI/UX de Lee YouTube — tokens de diseño (claro/oscuro), accesibi
 # UI/UX y diseño
 
 ## Fuentes de verdad
+
 - **Tokens**: `src/lib/ui/tokens.css` (variables `--vr-*`, claro por defecto y oscuro con
   `prefers-color-scheme`). Componentes: `src/lib/ui/components.css`; base: `src/lib/ui/base.css`.
 - **Textos**: `src/lib/i18n/es.ts` vía `t()`; formateadores `formatSpeed`, `formatPercent`,
@@ -14,8 +16,6 @@ description: UI/UX de Lee YouTube — tokens de diseño (claro/oscuro), accesibi
 
 ## Tokens (resumen)
 
-| Rol | Claro | Oscuro |
-|---|---|---|
 Sistema de diseño **Vozía** (primario teal, acento coral; sigue el tema del sistema).
 
 | Rol | Claro | Oscuro |
@@ -39,12 +39,14 @@ interruptor 52×32 con marca ✓ al encenderse. Iconos de trazo 1,5 px: `Icon` /
 tamaño base se fijan en `body` (base.css), no solo en `:root`.
 
 ### Reglas de tokens
+
 - **Sin hex ni rgb crudos en componentes**: siempre `var(--vr-*)`. Un color nuevo ⇒ token nuevo en
   ambos temas con su par de contraste comprobado.
 - Los pares texto/fondo se definen juntos (`--vr-danger-text` sobre `--vr-danger-bg`); no mezcles pares.
 - Props semánticas (`tone="danger"`, `variant="primary"`), nunca de color.
 
 ## Accesibilidad (WCAG 2.2 AA)
+
 - Contraste ≥ 4,5:1 en texto normal, ≥ 3:1 en texto grande y en bordes de controles; en **claro y oscuro**.
 - **Nunca solo color**: estado = color + texto (+ icono). `StatusPill` muestra punto **y** etiqueta.
 - Foco visible siempre (`:focus-visible` con `--vr-focus`, ≥ 2 px de contorno y separación).
@@ -58,6 +60,7 @@ tamaño base se fijan en `body` (base.css), no solo en `:root`.
   `aria-label` y `aria-pressed`.
 
 ## Copy
+
 - Español llano, segunda persona, frases cortas: "Te leo los subtítulos al ritmo del vídeo".
 - Sin jerga técnica: "subtítulos automáticos" (no "ASR"), "voz del sistema" (no "speechSynthesis"),
   "descargar idioma" (no "modelo Bergamot").
@@ -66,18 +69,19 @@ tamaño base se fijan en `body` (base.css), no solo en `:root`.
 
 ## Estados (cada uno con una acción siguiente)
 
-| Estado | Ejemplo de copy | Acción |
-|---|---|---|
-| Sin vídeo | "Abre un vídeo de YouTube" | — |
-| Sin subtítulos | "Este vídeo no tiene subtítulos" | Explicar alternativas |
-| Cargando | "Buscando subtítulos…" | (ninguna, con progreso si existe) |
-| Listo / pausado | "Subtítulos listos" | Reproducir |
-| Leyendo | "Leyendo · frase actual" | Pausar |
-| Error | Qué pasó + qué hacer | Reintentar / abrir ajustes |
-| Descargando idioma | "Descargando francés… 42 %" | Cancelar |
-| Sin conexión | "Funciona sin conexión con lo ya descargado" | — |
+| Estado             | Ejemplo de copy                              | Acción                            |
+| ------------------ | -------------------------------------------- | --------------------------------- |
+| Sin vídeo          | "Abre un vídeo de YouTube"                   | —                                 |
+| Sin subtítulos     | "Este vídeo no tiene subtítulos"             | Explicar alternativas             |
+| Cargando           | "Buscando subtítulos…"                       | (ninguna, con progreso si existe) |
+| Listo / pausado    | "Subtítulos listos"                          | Reproducir                        |
+| Leyendo            | "Leyendo · frase actual"                     | Pausar                            |
+| Error              | Qué pasó + qué hacer                         | Reintentar / abrir ajustes        |
+| Descargando idioma | "Descargando francés… 42 %"                  | Cancelar                          |
+| Sin conexión       | "Funciona sin conexión con lo ya descargado" | —                                 |
 
 ## Patrones de pantalla
+
 - **Popup (360 px)**: una acción primaria (interruptor "Leer en voz alta"), estado debajo, luego
   voz/velocidad/idioma/traducción. Sin navegación anidada; lo avanzado va a opciones.
 - **Opciones**: secciones con título ("Voz y lectura", "Sincronización", "Traducción"), cada ajuste
@@ -86,11 +90,13 @@ tamaño base se fijan en `body` (base.css), no solo en `:root`.
 - Cambios de velocidad/voz deben **oírse en < 1 s** (reinicio del cue actual).
 
 ## Revisión visual
+
 - [ ] Claro y oscuro revisados; axe sin violaciones (E2E `ui.spec.ts`).
 - [ ] Teclado solo: se llega a todo y el foco se ve.
 - [ ] Ningún texto literal fuera de `t()`; ningún color fuera de tokens.
 - [ ] Cada estado nuevo tiene copy, acción y test de componente.
 
 ## Legibilidad
+
 La UI explica el estado sin que el usuario interprete un icono, y el CSS se lee por roles
 (`--vr-danger-text`), no por colores. Si para entender una pantalla hay que leer el código, falta un texto.

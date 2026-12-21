@@ -1,4 +1,5 @@
 ---
+
 name: piper-onnx
 description: Voz neuronal local con Piper (VITS) + onnxruntime-web (WASM) en el documento offscreen de Lee YouTube. Úsala al tocar src/lib/speech/neural/, cargar o cachear modelos de voz, medir latencia, gestionar memoria o integrar el trabajo 'tts' del offscreen. Keywords: Piper, ONNX, onnxruntime-web, WebGPU, WASM, VITS, phonemizer, piper_phonemize, offscreen, TTS, OPFS, prefetch.
 ---
@@ -33,6 +34,7 @@ content script: NeuralSpeech (SchedulerSpeech) ── runTtsJobOffscreen ──�
 ## Reglas
 
 ### Ejecución
+
 - **Siempre en el offscreen** (motivos `WORKERS` + `AUDIO_PLAYBACK`), nunca en el content script.
 - **Solo WASM, un hilo** (`ort.env.wasm.numThreads = 1`: el offscreen no tiene aislamiento de
   origen cruzado). WebGPU se midió y se descartó: su `.wasm` (28,7 MB, asyncify) tarda ~5 s en
@@ -44,11 +46,13 @@ content script: NeuralSpeech (SchedulerSpeech) ── runTtsJobOffscreen ──�
 - No uses el paquete npm `phonemizer`: solo inglés.
 
 ### Sesiones y memoria
+
 - **Una voz cargada**; al cambiar, `release()` de la anterior y vaciar la caché de clips.
 - Nunca una sesión por frase. Libera los tensores de salida (`output.dispose()`).
 - El runtime (fonemizador) se crea una vez y se reutiliza; fonemizar cuesta 13–50 ms.
 
 ### Modelos
+
 - Nuevas voces: añádelas a `catalog.json` con SHA-256 y tamaño reales y URL con revisión fijada.
   Solo voces de un hablante (`num_speakers = 1`).
 - **Nunca ejecutes bytes sin verificar**: `CorruptVoiceError` si el hash no coincide.
@@ -56,6 +60,7 @@ content script: NeuralSpeech (SchedulerSpeech) ── runTtsJobOffscreen ──�
   `src/lib/util/download.ts`.
 
 ### Latencia y sincronía
+
 - Objetivo: primera frase < 1,5 s tras play con la voz en caché. Medido: 15 ms (en frío ~3,5 s).
 - El planificador adelanta `PREFETCH_COUNT` frases en `PREFETCH_HORIZON_MS`, también en pausa:
   eso calienta el offscreen antes de que la persona pulse play. No lo quites.
@@ -64,11 +69,13 @@ content script: NeuralSpeech (SchedulerSpeech) ── runTtsJobOffscreen ──�
 - Lo urgente nunca espera a re-sintetizar: la velocidad se ajusta con `playbackRate`.
 
 ### Fallos
+
 - `voice-missing` / `voice-corrupt` / `voice-failed` ⇒ la voz se marca fallida, suena la del
   sistema y `onFallback` avisa **una vez**. Otros errores (puerto cortado) ⇒ solo esa frase.
 - `retryFailedVoices()` al cambiar los ajustes de voz.
 
 ## Tests
+
 - Dobles en `tests/unit/neural-fakes.ts` (`FakePiperRuntime`, `FakeAudioOutput`, `memoryFileStore`,
   `testCatalog`).
 - Modelo corrupto de punta a punta por puertos: `tests/unit/neural-speech.test.ts`.
@@ -77,5 +84,6 @@ content script: NeuralSpeech (SchedulerSpeech) ── runTtsJobOffscreen ──�
   Chromium con `--enable-logging=stderr` y `DEBUG=pw:browser`.
 
 ## Legibilidad
-El *plumbing* de ONNX vive en `onnx-runtime.ts`; `engine.ts` es puro y testeable; el planificador
+
+El _plumbing_ de ONNX vive en `onnx-runtime.ts`; `engine.ts` es puro y testeable; el planificador
 solo ve `SchedulerSpeech`. No añadas archivos por capa: amplía los existentes.

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
 import { browser } from 'wxt/browser';
 import type { PlaybackState, SubtitlesState } from '../contracts';
 import { sendToTab } from '../messaging/bus';
+import type { VideoChannel } from '../subtitles/tracks';
 import { onUiMessage } from './ui-events';
 
 export interface TabState {
@@ -11,6 +12,8 @@ export interface TabState {
   connected: boolean;
   videoId: string | null;
   title: string | undefined;
+  /** Canal del vídeo (perfiles por canal); undefined si aún no se sabe. */
+  channel: VideoChannel | undefined;
   subtitles: SubtitlesState | null;
   playback: PlaybackState | null;
 }
@@ -30,6 +33,7 @@ const EMPTY: Omit<TabState, 'tabId'> = {
   connected: false,
   videoId: null,
   title: undefined,
+  channel: undefined,
   subtitles: null,
   playback: null,
 };
@@ -73,6 +77,7 @@ export function useTabState(): TabState & { refresh: () => void } {
           connected: true,
           videoId: info.videoId,
           title: info.title,
+          channel: info.channel,
           subtitles,
           playback,
         });
@@ -96,6 +101,9 @@ export function useTabState(): TabState & { refresh: () => void } {
         if (from === tabId) setState((s) => ({ ...s, playback }));
       }),
       onUiMessage('ui/tab-video-changed', ({ tabId: from }) => {
+        if (from === tabId) refresh();
+      }),
+      onUiMessage('ui/tab-channel-changed', ({ tabId: from }) => {
         if (from === tabId) refresh();
       }),
     ];

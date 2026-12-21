@@ -124,3 +124,17 @@
   padding: 4px 6px;
   border-radius: 6px;
 }
+
+/* Perfil del canal (prompt 8) */
+.popup-profile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.popup-profile-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}

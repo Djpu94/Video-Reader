@@ -366,3 +366,52 @@ ventana.
 3. Desplázate con la rueda: aparece **Volver a la frase actual**. Busca una palabra y recorre los
    resultados con Intro. Haz clic en una frase: el vídeo salta y la voz sigue desde ahí.
 4. Con "Traducir a…" activo, alterna **Original / Traducción**.
+
+## Personalización de la lectura (prompt 8)
+
+Qué se lee y cómo, por persona y por canal. Opciones → **Texto que se lee** y **Canales**; en
+**Voz y lectura**, «Leer solo si los subtítulos (CC) están activos» y «Modo solo audio».
+
+- **Settings v2** (`src/lib/settings/`): `filters[]`, `dictionary[]`, `channelProfiles{}`,
+  `ccOnly` y `audioOnly` viven en `chrome.storage.local` (`LOCAL_SETTING_KEYS`); el resto sigue en
+  `storage.sync`. La migración 1 → 2 añade los valores por defecto sin pisar lo que ya hubiera, y
+  los elementos de lista no válidos se descartan uno a uno (no todo el campo).
+- **`transformText`** (`src/lib/playback/text-transform.ts`), en este orden:
+  1. **Diccionario** de pronunciación: palabras completas (bordes Unicode), la más larga primero,
+     con o sin distinguir mayúsculas.
+  2. **Reglas** activas, de arriba abajo. Incluidas: etiquetas de sonido (`[Música]`, `♪`),
+     emojis y deletrear siglas (ONU → O N U, apagada por defecto). Las propias son expresiones
+     regulares con `$1`… en el reemplazo.
+  3. **Limpieza:** espacios repetidos y antes de la puntuación. Si no queda ninguna letra ni
+     número, la frase no se lee.
+
+  Una regla mal escrita se ignora y queda en `problems` (aviso en la consola, una vez); una regla
+  que tarda más de 25 ms en una frase se deja de aplicar. El resaltado del panel se lleva del texto
+  dicho al texto de la frase (`mapWordToSource`).
+- **Editor** con validación al escribir (no se guarda una expresión inválida), orden con ↑/↓ y
+  **vista previa** en vivo; el diccionario tiene **Oír** para cada palabra.
+- **Perfiles por canal** (`src/lib/settings/profiles.ts`): voz por idioma, velocidad y traducción.
+  El MAIN world lee `videoDetails.channelId/author` y lo manda por el puente (`main/video-info`);
+  el content script calcula los ajustes efectivos (`effectiveSettings`) sin cambiar los guardados.
+  En el popup, cambiar voz, velocidad o traducción en un canal sin perfil ofrece **Recordar para
+  este canal**; con perfil, esos cambios van al perfil. Opciones → **Canales** muestra una tarjeta
+  por perfil.
+- **Solo con CC:** con el botón CC apagado la voz se calla (y el botón del reproductor lo avisa una
+  vez por vídeo). Un `MutationObserver` mira `aria-pressed`; no cuenta mientras la extensión tiene
+  los subtítulos encendidos y ocultos para capturarlos.
+- **Solo audio:** con la pestaña oculta el planificador avanza con temporizadores de 100 ms
+  (`requestAnimationFrame` se detiene) y el MAIN world baja la calidad al mínimo
+  (`setPlaybackQualityRange`); al volver a la pestaña recupera la de antes.
+- **Pruebas:** `tests/unit/text-transform.test.ts` (31 casos, incluidas reglas mal escritas y
+  lentas), perfiles, editores y ayudantes. La E2E `tests/e2e/personalization.spec.ts` comprueba
+  que un perfil se aplica en menos de 500 ms tras «listo» (con su voz y su traducción), la oferta
+  «Recordar», «solo con CC» y el editor (con axe).
+
+### Prueba manual
+
+1. Opciones → **Texto que se lee**: escribe en la vista previa `[Música] Hola 😀`. Añade una regla
+   con `(eh` (avisa del error) y luego `\s*eh\b`. Añade `GIF → yif` y pulsa **Oír**.
+2. En un vídeo, cambia la velocidad en el popup y pulsa **Recordar para este canal**. Abre otro
+   canal (velocidad general) y vuelve: el popup muestra «Perfil de …» y suena con su velocidad.
+3. Activa «Leer solo si los subtítulos (CC) están activos»: con CC apagado no se lee; enciéndelo.
+4. Activa «Modo solo audio», cambia de pestaña: la lectura sigue y la calidad baja a 144p.

@@ -3,7 +3,9 @@ import { type MessageKey, t } from '@/lib/i18n';
 import type { Settings, SettingsPatch } from '@/lib/settings/schema';
 import type { SaveState, UpdateOptions } from '@/lib/ui/use-settings';
 import type { NeuralVoiceControls } from '@/lib/ui/voice/use-neural-voices';
+import { ChannelsSection } from './ChannelsSection';
 import { SyncSection } from './SyncSection';
+import { TextSection } from './TextSection';
 import { TranslationOptions } from './TranslationOptions';
 import { VoiceSection } from './VoiceSection';
 
@@ -11,6 +13,8 @@ const SECTIONS = [
   ['voz', 'options.voice'],
   ['sync', 'options.sync'],
   ['traduccion', 'options.translate'],
+  ['texto', 'options.text'],
+  ['canales', 'options.channels'],
 ] as const satisfies readonly (readonly [string, MessageKey])[];
 
 export type Section = (typeof SECTIONS)[number][0];
@@ -37,6 +41,8 @@ export interface OptionsViewProps {
   saveState: SaveState;
   onUpdate: (patch: SettingsPatch, opts?: UpdateOptions) => void;
   onSample: (voice: Voice) => void;
+  /** Lee un texto con la voz elegida (diccionario). */
+  onSay: (text: string) => void;
   onChangeShortcuts: () => void;
 }
 
@@ -99,6 +105,10 @@ function ActiveSection(props: OptionsViewProps & { settings: Settings }) {
       );
     case 'traduccion':
       return <TranslationOptions settings={settings} onUpdate={onUpdate} />;
+    case 'texto':
+      return <TextSection settings={settings} onUpdate={onUpdate} onSay={props.onSay} />;
+    case 'canales':
+      return <ChannelsSection settings={settings} voices={props.voices} onUpdate={onUpdate} />;
   }
 }
 

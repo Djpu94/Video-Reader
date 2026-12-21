@@ -2,7 +2,12 @@ import type { Cue, CueSource, PlaybackState } from '../contracts';
 import type { Settings } from '../settings/schema';
 import { pollUntil } from '../util/async';
 import type { AdSignal, MediaLike } from './media';
-import { Scheduler, type SchedulerOptions, type SchedulerSpeech } from './scheduler';
+import {
+  Scheduler,
+  type SchedulerOptions,
+  type SchedulerSpeech,
+  type TransformText,
+} from './scheduler';
 
 export interface CuesUpdate {
   videoId: string;
@@ -23,6 +28,8 @@ export interface PlaybackControllerOptions {
   mediaTimeoutMs?: number;
   logger?: Pick<Console, 'warn' | 'debug'>;
   isPending?: SchedulerOptions['isPending'];
+  /** Lo que se dice de cada frase (filtros y diccionario); se puede cambiar en marcha. */
+  transformText?: TransformText;
 }
 
 /** Fuente live alimentada desde fuera (lotes que llegan por el puente). */
@@ -54,9 +61,16 @@ export class PlaybackController {
   #media: MediaLike | undefined;
   #pending: Promise<void> | undefined;
   #state: PlaybackState = { status: 'idle', currentCueId: null };
+  #transform: TransformText;
 
   constructor(opts: PlaybackControllerOptions) {
     this.#opts = opts;
+    this.#transform = opts.transformText ?? ((cue) => cue.text);
+  }
+
+  /** Cambia los filtros y el diccionario: se notan desde la próxima frase. */
+  setTransformText(transform: TransformText): void {
+    this.#transform = transform;
   }
 
   get state(): PlaybackState {
@@ -144,6 +158,7 @@ export class PlaybackController {
           ...(this.#videoId ? { videoId: this.#videoId } : {}),
           ...(this.#opts.logger ? { logger: this.#opts.logger } : {}),
           ...(this.#opts.isPending ? { isPending: this.#opts.isPending } : {}),
+          transformText: (cue) => this.#transform(cue),
           onState: (state) => this.#emit(state),
         });
         this.#scheduler.setSource(this.#source, this.#videoId);

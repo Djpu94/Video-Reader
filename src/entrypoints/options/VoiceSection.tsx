@@ -79,6 +79,18 @@ export function VoiceSection({ settings, voices, neural, onUpdate, onSample }: P
           checked={settings.dubbing}
           onChange={(dubbing) => onUpdate({ dubbing })}
         />
+        <Switch
+          label={t('ccOnly.label')}
+          description={t('ccOnly.hint')}
+          checked={settings.ccOnly}
+          onChange={(ccOnly) => onUpdate({ ccOnly })}
+        />
+        <Switch
+          label={t('audioOnly.label')}
+          description={t('audioOnly.hint')}
+          checked={settings.audioOnly}
+          onChange={(audioOnly) => onUpdate({ audioOnly })}
+        />
       </div>
     </section>
   );

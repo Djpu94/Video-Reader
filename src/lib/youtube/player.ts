@@ -12,6 +12,9 @@ export interface YtPlayer extends HTMLElement {
   getOption?(module: string, option: string): unknown;
   setOption?(module: string, option: string, value: unknown): void;
   getCurrentTime?(): number;
+  getPlaybackQuality?(): string;
+  getAvailableQualityLevels?(): string[];
+  setPlaybackQualityRange?(min: string, max?: string): void;
 }
 
 export interface YtWindow {
@@ -134,5 +137,54 @@ export function enableCaptions(
       safe(() => player?.setOption?.('captions', 'track', previous));
     }
     style?.remove();
+  };
+}
+
+/**
+ * Modo solo audio (prompt 8): baja la calidad del vídeo al mínimo disponible. Devuelve la
+ * función que vuelve a la calidad de antes (o a la automática si no se sabía).
+ */
+export function lowerVideoQuality(doc: Document = document): () => void {
+  const player = getPlayer(doc);
+  const previous = safe(() => player?.getPlaybackQuality?.());
+  const levels = safe(() => player?.getAvailableQualityLevels?.()) ?? [];
+  const lowest = levels.filter((level) => level !== 'auto').at(-1) ?? 'tiny';
+  safe(() => player?.setPlaybackQualityRange?.(lowest, lowest));
+  return () => {
+    const restoreTo = previous && previous !== 'unknown' ? previous : 'auto';
+    safe(() => player?.setPlaybackQualityRange?.(restoreTo, restoreTo));
+  };
+}
+
+/**
+ * «Leer solo con CC» (prompt 8): avisa cuando la persona enciende o apaga el botón CC. Funciona
+ * también desde el isolated world (solo mira el DOM). Mientras la extensión tiene los subtítulos
+ * encendidos y ocultos para capturarlos, el botón no cuenta: no los encendió la persona.
+ */
+export function watchUserCaptions(
+  doc: Document,
+  onChange: (on: boolean) => void,
+): { readonly on: boolean; stop(): void } {
+  let on = captionsOn(doc);
+  const check = () => {
+    if (doc.getElementById(HIDE_STYLE_ID)) return;
+    const next = captionsOn(doc);
+    if (next === on) return;
+    on = next;
+    onChange(on);
+  };
+  const observer = new MutationObserver(check);
+  observer.observe(doc.documentElement, {
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['aria-pressed'],
+    // El estilo de ocultar se quita al terminar la captura: hay que volver a mirar.
+    childList: true,
+  });
+  return {
+    get on() {
+      return on;
+    },
+    stop: () => observer.disconnect(),
   };
 }

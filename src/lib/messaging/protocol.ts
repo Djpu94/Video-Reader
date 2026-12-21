@@ -35,6 +35,8 @@ export const MESSAGES = {
     z.object({ tabId: z.number().int().nullable() }),
   ),
   'background/video-changed': def({ videoId: VideoIdSchema.nullable(), url: z.string() }, z.null()),
+  /** Se supo el canal del vídeo (perfiles, prompt 8); el SW lo difunde a la UI. */
+  'background/channel-changed': def({ videoId: VideoIdSchema.nullable() }, z.null()),
   /** Evento subtitles:state del content script; el SW lo difunde como ui/subtitles-state. */
   'background/subtitles-state': def({ state: SubtitlesStateSchema }, z.null()),
   /** Evento playback:state; el SW lo difunde como ui/playback-state. */
@@ -62,6 +64,8 @@ export const MESSAGES = {
       url: z.string(),
       /** Título del vídeo (sin " - YouTube"). Opcional: añadido en el prompt 4. */
       title: z.string().optional(),
+      /** Canal del vídeo (perfiles por canal, prompt 8). */
+      channel: z.object({ channelId: z.string().min(1), channelName: z.string() }).optional(),
     }),
   ),
   /** Atajo "pausar": pausa o reanuda el vídeo. Responde si quedó en pausa (null = sin vídeo). */
@@ -86,6 +90,10 @@ export const MESSAGES = {
   'offscreen/ping': def({}, Pong('offscreen')),
   // SW → popup / opciones (difusión; puede no haber nadie escuchando)
   'ui/tab-video-changed': def(
+    { tabId: z.number().int(), videoId: VideoIdSchema.nullable() },
+    z.null(),
+  ),
+  'ui/tab-channel-changed': def(
     { tabId: z.number().int(), videoId: VideoIdSchema.nullable() },
     z.null(),
   ),

@@ -18,6 +18,7 @@ function setup(over: Partial<OptionsViewProps> = {}) {
     saveState: 'idle',
     onUpdate: vi.fn(),
     onSample: vi.fn(),
+    onSay: vi.fn(),
     onChangeShortcuts: vi.fn(),
     ...over,
   };
@@ -34,6 +35,8 @@ describe('Página de opciones', () => {
       'Voz y lectura',
       'Sincronización',
       'Traducción',
+      'Texto que se lee',
+      'Canales',
     ]);
     expect(links[1]?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { level: 2, name: 'Sincronización' })).toBeTruthy();

@@ -32,6 +32,8 @@ export interface FakeYouTubeOptions {
   playableMedia?: boolean;
   /** Subtítulos manuales generados: N frases de 2 s (en vez del fixture de 4). */
   generatedCues?: number;
+  /** Canal del vídeo en videoDetails (perfiles por canal, prompt 8). */
+  channel?: { channelId: string; author: string };
 }
 
 /** json3 con `count` frases "Frase número i" de 2 s cada una. */
@@ -65,7 +67,11 @@ export function silentWav(seconds: number, sampleRate = 8_000): Buffer {
 
 function playerHtml(opts: FakeYouTubeOptions): string {
   const playerResponse = {
-    videoDetails: { videoId: VIDEO_ID, title: 'Fixture' },
+    videoDetails: {
+      videoId: VIDEO_ID,
+      title: 'Fixture',
+      ...(opts.channel ? { channelId: opts.channel.channelId, author: opts.channel.author } : {}),
+    },
     ...(opts.tracks.length
       ? {
           captions: {

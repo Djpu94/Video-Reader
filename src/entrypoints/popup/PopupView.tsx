@@ -27,6 +27,15 @@ export interface PopupTab {
 
 type OnUpdate = (patch: SettingsPatch, opts?: UpdateOptions) => void;
 
+/** Perfil del canal del vídeo (prompt 8). */
+export interface PopupProfile {
+  channelName: string;
+  /** El canal ya tiene perfil: lo que se cambia aquí se guarda en él. */
+  active: boolean;
+  /** Sin perfil, pero se cambió voz, velocidad o traducción: ofrecer recordarlo. */
+  offer: boolean;
+}
+
 export interface PopupViewProps {
   settings: Settings | null;
   tab: PopupTab;
@@ -42,6 +51,9 @@ export interface PopupViewProps {
   onOpenLink: (link: QuickLink) => void;
   /** Sección "Traducir a…" (con estado propio; el contenedor la conecta). */
   translate?: ComponentChildren;
+  profile?: PopupProfile | undefined;
+  onRememberProfile?: () => void;
+  onForgetProfile?: () => void;
 }
 
 const LINK_ORDER: readonly [QuickLink, MessageKey][] = [
@@ -99,6 +111,8 @@ export function PopupView(props: PopupViewProps) {
 
       {status.notice && <EnableCcNotice notice={status.notice} onEnableCc={props.onEnableCc} />}
 
+      {props.profile && <ProfileBar {...props} profile={props.profile} />}
+
       {hasSubtitles && enabled && <NowPlaying tab={tab} />}
 
       {settings && (
@@ -145,6 +159,29 @@ function Brand() {
       </span>
       <h1>{t('app.name')}</h1>
     </div>
+  );
+}
+
+function ProfileBar(props: PopupViewProps & { profile: PopupProfile }) {
+  const { profile } = props;
+  if (profile.active) {
+    return (
+      <section class="popup-profile" data-testid="profile-bar">
+        <Chip tone="accent">{t('profile.active', { name: profile.channelName })}</Chip>
+        <button type="button" class="vr-link-btn" onClick={props.onForgetProfile}>
+          {t('profile.forget')}
+        </button>
+      </section>
+    );
+  }
+  if (!profile.offer) return null;
+  return (
+    <section class="vr-notice vr-notice-info popup-profile-offer" data-testid="profile-offer">
+      <p class="vr-notice-body">{t('profile.rememberHint', { name: profile.channelName })}</p>
+      <button type="button" class="vr-btn vr-btn-soft vr-btn-sm" onClick={props.onRememberProfile}>
+        {t('profile.remember')}
+      </button>
+    </section>
   );
 }
 

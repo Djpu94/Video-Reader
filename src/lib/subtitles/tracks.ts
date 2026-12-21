@@ -18,7 +18,13 @@ const CaptionTrackSchema = z.looseObject({
   isTranslatable: z.boolean().optional(),
 });
 const PlayerResponseSchema = z.looseObject({
-  videoDetails: z.looseObject({ videoId: z.string().optional() }).optional(),
+  videoDetails: z
+    .looseObject({
+      videoId: z.string().optional(),
+      channelId: z.string().optional(),
+      author: z.string().optional(),
+    })
+    .optional(),
   captions: z
     .looseObject({
       playerCaptionsTracklistRenderer: z
@@ -35,6 +41,19 @@ export function textOf(t: z.infer<typeof TextSchema> | undefined): string {
 export function playerResponseVideoId(pr: unknown): string | undefined {
   const parsed = PlayerResponseSchema.safeParse(pr);
   return parsed.success ? parsed.data.videoDetails?.videoId : undefined;
+}
+
+export interface VideoChannel {
+  channelId: string;
+  channelName: string;
+}
+
+/** Canal del vídeo según la respuesta del reproductor (para los perfiles por canal). */
+export function playerResponseChannel(pr: unknown): VideoChannel | undefined {
+  const parsed = PlayerResponseSchema.safeParse(pr);
+  const details = parsed.success ? parsed.data.videoDetails : undefined;
+  if (!details?.channelId) return undefined;
+  return { channelId: details.channelId, channelName: details.author?.trim() || details.channelId };
 }
 
 /** Pistas de una respuesta del reproductor; [] si no tiene subtítulos o no se reconoce. */

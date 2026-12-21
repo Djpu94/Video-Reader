@@ -25,6 +25,12 @@ export const ToIsolatedSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('main/ready') }),
   z.object({ type: z.literal('main/player-video'), videoId: VideoIdSchema.nullable() }),
   z.object({ type: z.literal('main/subtitles-state'), state: SubtitlesStateSchema }),
+  /** Canal del vídeo (perfiles por canal, prompt 8); null si no se sabe. */
+  z.object({
+    type: z.literal('main/video-info'),
+    videoId: VideoIdSchema,
+    channel: z.object({ channelId: z.string().min(1), channelName: z.string() }).nullable(),
+  }),
   /** Frases del vídeo: lista completa (`append: false`) o un lote nuevo en modo live. */
   z.object({
     type: z.literal('main/cues'),
@@ -46,6 +52,8 @@ export const ToMainSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('isolated/get-cues') }),
   /** Encender CC en el reproductor y volver a buscar subtítulos. */
   z.object({ type: z.literal('isolated/enable-cc') }),
+  /** Modo solo audio: calidad mínima con la pestaña oculta (true) o la de antes (false). */
+  z.object({ type: z.literal('isolated/set-low-quality'), low: z.boolean() }),
 ]);
 export type ToMain = z.infer<typeof ToMainSchema>;
 

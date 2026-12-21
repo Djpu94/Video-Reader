@@ -4,6 +4,7 @@ import type { Voice } from '@/lib/contracts';
 import { t } from '@/lib/i18n';
 import { Toast, useToast } from '@/lib/ui/components';
 import { useSettings } from '@/lib/ui/use-settings';
+import { chosenVoiceId, favoriteVoiceId } from '@/lib/ui/voice/model';
 import { useNeuralVoices } from '@/lib/ui/voice/use-neural-voices';
 import { playSample, useVoices } from '@/lib/ui/voice/use-voices';
 import { isSection, OptionsView, type Section, type Shortcut } from './OptionsView';
@@ -27,6 +28,16 @@ export function OptionsApp() {
     );
   };
 
+  /** «Oír» del diccionario: con la voz que se usa para el idioma de la página. */
+  const say = (text: string) => {
+    if (!settings) return;
+    const lang = document.documentElement.lang || 'es';
+    const voiceId = chosenVoiceId(settings, lang) ?? favoriteVoiceId(settings, lang);
+    playSample(lang, voiceId, settings, text).catch(() =>
+      toast.show(t('voice.sampleError'), 'error'),
+    );
+  };
+
   return (
     <>
       <OptionsView
@@ -44,6 +55,7 @@ export function OptionsApp() {
         saveState={saveState}
         onUpdate={(patch, opts) => void update(patch, opts)}
         onSample={sample}
+        onSay={say}
         onChangeShortcuts={() => void browser.tabs.create({ url: SHORTCUTS_PAGE })}
       />
       <Toast message={toast.message} />

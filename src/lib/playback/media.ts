@@ -40,3 +40,43 @@ export function playerAdSignal(doc: Document = document): AdSignal {
     },
   };
 }
+
+export interface FrameScheduler {
+  requestFrame(cb: () => void): number;
+  cancelFrame(id: number): void;
+}
+
+/**
+ * Fotogramas para el planificador. Con la pestaña oculta requestAnimationFrame no avanza: si
+ * `useTimers()` (modo solo audio), se usa un temporizador de `intervalMs` para seguir a tiempo.
+ */
+export function createFrameScheduler(
+  doc: Pick<Document, 'hidden'>,
+  useTimers: () => boolean,
+  intervalMs = 100,
+): FrameScheduler {
+  const cancels = new Map<number, () => void>();
+  let lastId = 0;
+  return {
+    requestFrame(cb) {
+      lastId += 1;
+      const id = lastId;
+      const run = () => {
+        cancels.delete(id);
+        cb();
+      };
+      if (doc.hidden && useTimers()) {
+        const timer = setTimeout(run, intervalMs);
+        cancels.set(id, () => clearTimeout(timer));
+      } else {
+        const frame = requestAnimationFrame(run);
+        cancels.set(id, () => cancelAnimationFrame(frame));
+      }
+      return id;
+    },
+    cancelFrame(id) {
+      cancels.get(id)?.();
+      cancels.delete(id);
+    },
+  };
+}

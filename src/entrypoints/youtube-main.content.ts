@@ -7,8 +7,15 @@ import { createPageApi } from '@/lib/subtitles/page-api';
 import { createCaptureProvider } from '@/lib/subtitles/providers/capture';
 import { createDomProvider } from '@/lib/subtitles/providers/dom';
 import { createTranscriptProvider } from '@/lib/subtitles/providers/transcript';
+import { playerResponseChannel } from '@/lib/subtitles/tracks';
 import { pollUntil } from '@/lib/util/async';
-import { captionsButton, captionsOn, getPlayer, getPlayerResponse } from '@/lib/youtube/player';
+import {
+  captionsButton,
+  captionsOn,
+  getPlayer,
+  getPlayerResponse,
+  lowerVideoQuality,
+} from '@/lib/youtube/player';
 import { watchVideoId } from '@/lib/youtube/video-id';
 
 /**
@@ -26,6 +33,38 @@ export default defineContentScript({
     capture.install(window);
 
     let bridge: Bridge<ToIsolated> | undefined;
+    /** Último canal conocido, para reenviarlo si el content script se conecta tarde. */
+    let videoInfo: Extract<ToIsolated, { type: 'main/video-info' }> | undefined;
+    let restoreQuality: (() => void) | undefined;
+    let infoAbort: AbortController | undefined;
+
+    /** Canal del vídeo en cuanto la respuesta del reproductor lo trae (perfiles por canal). */
+    const sendVideoInfo = async (videoId: string | null) => {
+      infoAbort?.abort();
+      videoInfo = undefined;
+      if (!videoId) return;
+      const abort = new AbortController();
+      infoAbort = abort;
+      try {
+        const pr = await pollUntil(() => getPlayerResponse(videoId), {
+          timeoutMs: 15_000,
+          intervalMs: 100,
+          signal: abort.signal,
+        });
+        videoInfo = {
+          type: 'main/video-info',
+          videoId,
+          channel: playerResponseChannel(pr) ?? null,
+        };
+        bridge?.send(videoInfo);
+      } catch {
+        // Sin respuesta del reproductor (o vídeo cambiado): sin perfil de canal, se lee igual.
+        if (!abort.signal.aborted) {
+          videoInfo = { type: 'main/video-info', videoId, channel: null };
+          bridge?.send(videoInfo);
+        }
+      }
+    };
 
     const orchestrator = new SubtitleOrchestrator({
       providers: [
@@ -62,6 +101,13 @@ export default defineContentScript({
             if (!captionsOn()) captionsButton()?.click();
             void orchestrator.reload();
             break;
+          case 'isolated/set-low-quality':
+            if (msg.low) restoreQuality ??= lowerVideoQuality();
+            else {
+              restoreQuality?.();
+              restoreQuality = undefined;
+            }
+            break;
           case 'isolated/get-cues': {
             const cues = orchestrator.currentCues();
             if (cues) b.send({ type: 'main/cues', ...cues });
@@ -74,6 +120,7 @@ export default defineContentScript({
         b.send({ type: 'main/subtitles-state', state: orchestrator.state });
         const cues = orchestrator.currentCues();
         if (cues) b.send({ type: 'main/cues', ...cues });
+        if (videoInfo) b.send(videoInfo);
       },
     );
 
@@ -83,6 +130,9 @@ export default defineContentScript({
     });
 
     // Navegación SPA: cada vídeo nuevo reinicia el estado.
-    watchVideoId(window, (videoId) => void orchestrator.load(videoId));
+    watchVideoId(window, (videoId) => {
+      void orchestrator.load(videoId);
+      void sendVideoInfo(videoId);
+    });
   },
 });

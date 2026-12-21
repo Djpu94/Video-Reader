@@ -1,13 +1,44 @@
-import type { z } from 'zod';
-import { DEFAULT_SETTINGS, SETTINGS_SCHEMA_VERSION, type Settings, SettingsSchema } from './schema';
+import { z } from 'zod';
+import {
+  DEFAULT_FILTERS,
+  DEFAULT_SETTINGS,
+  SETTINGS_SCHEMA_VERSION,
+  type Settings,
+  SettingsSchema,
+} from './schema';
 
 type Raw = Record<string, unknown>;
 
-/**
- * Migraciones por versión: la clave N convierte datos v(N-1) → vN.
- * Ejemplo futuro: `2: (raw) => ({ ...raw, schemaVersion: 2, nuevoCampo: valorPorDefecto })`.
- */
-const MIGRATIONS: Record<number, (raw: Raw) => Raw> = {};
+/** Migraciones por versión: la clave N convierte datos v(N-1) → vN. */
+const MIGRATIONS: Record<number, (raw: Raw) => Raw> = {
+  // v2 (prompt 8): personalización de la lectura. Quien venía de v1 estrena las reglas
+  // incluidas; diccionario, perfiles y los dos interruptores empiezan vacíos o apagados.
+  // Lo que ya haya (storage.local se escribe aparte de sync) se respeta.
+  2: (raw) => ({
+    filters: DEFAULT_FILTERS.map((rule) => ({ ...rule })),
+    dictionary: [],
+    channelProfiles: {},
+    ccOnly: false,
+    audioOnly: false,
+    ...raw,
+    schemaVersion: 2,
+  }),
+};
+
+/** En listas y mapas solo se descarta lo inválido: una regla rota no borra las demás. */
+function keepValidItems(fieldSchema: z.ZodType, value: unknown): unknown {
+  if (fieldSchema instanceof z.ZodArray && Array.isArray(value)) {
+    const itemSchema = fieldSchema.element as z.ZodType;
+    return value.filter((item) => itemSchema.safeParse(item).success);
+  }
+  if (fieldSchema instanceof z.ZodRecord && isRecord(value)) {
+    const valueSchema = fieldSchema.valueType as z.ZodType;
+    return Object.fromEntries(
+      Object.entries(value).filter(([, item]) => valueSchema.safeParse(item).success),
+    );
+  }
+  return value;
+}
 
 function isRecord(value: unknown): value is Raw {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -44,7 +75,7 @@ export function migrateSettings(stored: unknown): Settings {
     if (isRecord(fallback) && isRecord(value) && key === 'translate') {
       value = { ...fallback, ...value };
     }
-    const parsed = fieldSchema.safeParse(value);
+    const parsed = fieldSchema.safeParse(keepValidItems(fieldSchema, value));
     result[key] = parsed.success ? parsed.data : fallback;
   }
   return SettingsSchema.parse(result);

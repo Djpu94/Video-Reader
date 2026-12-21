@@ -44,6 +44,11 @@ export interface SchedulerOptions {
   cancelFrame?: (id: number) => void;
   videoId?: string;
   logger?: Pick<Console, 'warn' | 'debug'>;
+  /**
+   * Frase aún sin texto definitivo (p. ej. traducción en camino, prompt 5). Al llegar su momento
+   * se espera dentro de su ventana; si la ventana acaba sin texto, se salta.
+   */
+  isPending?: (cue: Cue) => boolean;
 }
 
 /** Tope de la política `speedup`: 1,5× la velocidad del usuario. */
@@ -164,6 +169,22 @@ export class Scheduler {
   }
 
   /**
+   * Sustituye frases ya cargadas por otra versión con el mismo id (el texto traducido llega
+   * después). Conserva los tiempos y la posición de lectura.
+   */
+  patchCues(updated: readonly Cue[]): void {
+    if (!updated.length) return;
+    const byId = new Map(updated.map((c) => [c.id, c]));
+    this.#cues = this.#cues.map((c) => {
+      const next = byId.get(c.id);
+      return next ? { ...next, startMs: c.startMs, endMs: c.endMs } : c;
+    });
+    const prepared = this.#prepared && this.#cues[this.#prepared.index];
+    if (prepared && byId.has(prepared.id)) this.#prepared = undefined;
+    this.#tick();
+  }
+
+  /**
    * Aplica settings nuevos. Si cambia algo que se oye (velocidad, tono, volumen o voz) mientras
    * suena una frase, esa frase se corta y se vuelve a decir con los valores nuevos: el cambio se
    * oye al momento, no a partir de la frase siguiente.
@@ -273,10 +294,12 @@ export class Scheduler {
     const cue = this.#cues[this.#next];
     if (!cue) return;
     const trigger = this.#trigger(cue);
+    const pending = this.#opts.isPending?.(cue) ?? false;
     if (t >= trigger) {
+      if (pending) return; // espera al texto dentro de su ventana (el while de arriba la salta)
       const index = this.#next++;
       void this.#speak(index, t);
-    } else if (trigger - t <= PREPARE_AHEAD_MS) {
+    } else if (trigger - t <= PREPARE_AHEAD_MS && !pending) {
       this.#prepare(this.#next); // la siguiente frase queda lista de antemano
     }
   };

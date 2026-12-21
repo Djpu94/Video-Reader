@@ -4,6 +4,7 @@ import type { Voice } from '@/lib/contracts';
 import { t } from '@/lib/i18n';
 import { sendToTab } from '@/lib/messaging/bus';
 import { Toast, useToast } from '@/lib/ui/components';
+import { TranslateSection } from '@/lib/ui/translation/TranslateSection';
 import { useSettings } from '@/lib/ui/use-settings';
 import { useTabState } from '@/lib/ui/use-tab-state';
 import { chooseVoice, toggleFavorite } from '@/lib/ui/voice/model';
@@ -24,6 +25,8 @@ export function App() {
   const toast = useToast();
   const [pickerLang, setPickerLang] = useState<string | null>(null);
   const lang = readingLang(tab.subtitles);
+  const trackLang = tab.subtitles?.track?.lang;
+  const sourceLang = trackLang && trackLang !== 'und' ? trackLang : null;
 
   const sample = (voice: Voice | undefined, sampleLang: string) => {
     if (!settings) return;
@@ -50,6 +53,15 @@ export function App() {
         }}
         onSample={sample}
         onOpenVoicePicker={setPickerLang}
+        translate={
+          settings && (
+            <TranslateSection
+              settings={settings}
+              update={(patch) => void update(patch)}
+              from={tab.subtitles?.status === 'ready' && tab.videoId ? sourceLang : null}
+            />
+          )
+        }
         links={LINKS}
         onOpenLink={(link) => {
           void browser.tabs.create({ url: LINKS[link] });

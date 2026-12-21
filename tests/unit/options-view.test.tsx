@@ -24,11 +24,15 @@ function setup(over: Partial<OptionsViewProps> = {}) {
 }
 
 describe('Página de opciones', () => {
-  it('menú lateral con las dos secciones; marca la actual', () => {
+  it('menú lateral con las secciones; marca la actual', () => {
     setup({ section: 'sync' });
     const nav = screen.getByRole('navigation', { name: 'Secciones de ajustes' });
     const links = [...nav.querySelectorAll('a')];
-    expect(links.map((a) => a.textContent)).toEqual(['Voz y lectura', 'Sincronización']);
+    expect(links.map((a) => a.textContent)).toEqual([
+      'Voz y lectura',
+      'Sincronización',
+      'Traducción',
+    ]);
     expect(links[1]?.getAttribute('aria-current')).toBe('page');
     expect(screen.getByRole('heading', { level: 2, name: 'Sincronización' })).toBeTruthy();
   });

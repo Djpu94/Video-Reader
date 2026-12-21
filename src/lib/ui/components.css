@@ -546,3 +546,44 @@
   flex-direction: column;
   cursor: pointer;
 }
+
+/* ----------------------------- Traducción ----------------------------- */
+.vr-translate {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.vr-translate-status {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+}
+.vr-translate-ok {
+  color: var(--vr-ok-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vr-translate-error {
+  color: var(--vr-danger-text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.vr-progress {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--vr-border);
+  overflow: hidden;
+}
+.vr-progress span {
+  display: block;
+  height: 100%;
+  background: var(--vr-accent-fill);
+  transition: width 0.2s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vr-progress span {
+    transition: none;
+  }
+}

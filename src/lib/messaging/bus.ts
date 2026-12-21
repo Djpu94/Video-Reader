@@ -39,7 +39,7 @@ export class BusError extends Error {
   }
 }
 
-type Payload<K extends MessageType> = Omit<MessageOf<K>, 'type'>;
+export type Payload<K extends MessageType> = Omit<MessageOf<K>, 'type'>;
 type MaybePromise<T> = T | Promise<T>;
 
 export type Handlers<T extends MessageTarget> = {

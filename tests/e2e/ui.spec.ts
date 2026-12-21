@@ -74,6 +74,13 @@ for (const scheme of ['light', 'dark'] as const) {
     await options.getByRole('link', { name: 'Sincronización' }).click();
     await expect(options.getByRole('heading', { name: 'Sincronización', level: 2 })).toBeVisible();
     expect(await axe(options)).toEqual([]);
+    await options.getByRole('link', { name: 'Traducción' }).click();
+    await expect(options.getByRole('heading', { name: 'Traducción', level: 2 })).toBeVisible();
+    await expect(options.getByTestId('translate-status')).not.toHaveAttribute(
+      'data-kind',
+      'checking',
+    );
+    expect(await axe(options)).toEqual([]);
 
     // Sin vídeo (pestaña que no es YouTube).
     const empty = await popupFor(context, extensionId);

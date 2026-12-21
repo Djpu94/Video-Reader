@@ -10,7 +10,11 @@ const CUES: Cue[] = [
   cue('c2', 5_000, 6_000, 'cccccccccc'),
 ];
 
-function setup(settings: Partial<SchedulerSettings> = {}, cues: Cue[] = CUES) {
+function setup(
+  settings: Partial<SchedulerSettings> = {},
+  cues: Cue[] = CUES,
+  isPending?: (cue: Cue) => boolean,
+) {
   const media = new FakeMedia();
   const ads = new FakeAds();
   const speech = new FakeSpeech();
@@ -23,6 +27,7 @@ function setup(settings: Partial<SchedulerSettings> = {}, cues: Cue[] = CUES) {
     settings: { ...SETTINGS, ...settings },
     onState: (s) => states.push(s),
     onSpeech: (e) => events.push(`${e.type} ${e.cue.id}`),
+    ...(isPending ? { isPending } : {}),
   });
   scheduler.setSource({ mode: 'complete', cues });
   /** Avanza `ms` de reloj real en pasos de 50 ms (el vídeo avanza × playbackRate). */
@@ -344,5 +349,42 @@ describe('Scheduler: fuente live', () => {
     push([cue('d0', 8_000, 9_800, 'hola hola')]);
     expect(speech.requests.map((r) => r.text)).toEqual(['hola hola']);
     expect(s.cues[0]?.startMs).toBe(10_000);
+  });
+});
+
+describe('Scheduler: frases traducidas (prompt 5)', () => {
+  it('espera a una frase pendiente dentro de su ventana y la lee en cuanto llega el texto', async () => {
+    const pending = new Set(['c0']);
+    const { media, speech, scheduler, step } = setup({}, CUES, (c) => pending.has(c.id));
+    media.play();
+    await step(1_300);
+    expect(speech.requests).toHaveLength(0);
+    pending.delete('c0');
+    scheduler.patchCues([
+      { ...(CUES[0] as Cue), text: 'traducida', lang: 'es', source: 'translated' },
+    ]);
+    await step(50);
+    expect(speech.requests[0]).toMatchObject({ text: 'traducida', lang: 'es' });
+    expect(scheduler.cues[0]).toMatchObject({ startMs: 1_000, endMs: 2_000 }); // mismos tiempos
+  });
+
+  it('si la ventana acaba sin texto, la salta y sigue con la siguiente', async () => {
+    const { media, speech, step } = setup({}, CUES, (c) => c.id === 'c0');
+    media.play();
+    await step(3_100);
+    expect(speech.requests.map((r) => r.text)).toEqual(['bbbbbbbbbb']);
+  });
+
+  it('el texto traducido que no cabe usa la misma política de ajuste (speedup)', async () => {
+    const pending = new Set(['c0']);
+    const { media, speech, scheduler, step } = setup({}, CUES, (c) => pending.has(c.id));
+    media.play();
+    await step(500);
+    pending.clear();
+    // 30 caracteres → 1500 ms para una ventana de 1000 ms (hasta c1 a los 3000 ms: 2000 ms).
+    scheduler.patchCues([{ ...(CUES[0] as Cue), text: 'x'.repeat(60), source: 'translated' }]);
+    await step(600);
+    expect(speech.requests[0]?.rate).toBeGreaterThan(1);
+    expect(speech.requests[0]?.rate).toBeLessThanOrEqual(1.5);
   });
 });

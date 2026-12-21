@@ -32,6 +32,8 @@ export const ToIsolatedSchema = z.discriminatedUnion('type', [
     mode: z.enum(['complete', 'live']),
     append: z.boolean(),
     cues: z.array(CueSchema),
+    /** Pista de origen (opcional, prompt 5). */
+    trackId: z.string().optional(),
   }),
 ]);
 export type ToIsolated = z.infer<typeof ToIsolatedSchema>;

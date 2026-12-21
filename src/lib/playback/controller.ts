@@ -9,6 +9,7 @@ export interface CuesUpdate {
   mode: 'complete' | 'live';
   append: boolean;
   cues: Cue[];
+  trackId?: string | undefined;
 }
 
 export interface PlaybackControllerOptions {
@@ -21,6 +22,7 @@ export interface PlaybackControllerOptions {
   cancelFrame?: (id: number) => void;
   mediaTimeoutMs?: number;
   logger?: Pick<Console, 'warn' | 'debug'>;
+  isPending?: SchedulerOptions['isPending'];
 }
 
 /** Fuente live alimentada desde fuera (lotes que llegan por el puente). */
@@ -95,6 +97,18 @@ export class PlaybackController {
     void this.#ensure();
   }
 
+  /** Nueva versión de frases ya entregadas (mismo id): p. ej. su traducción. */
+  patchCues(cues: Cue[]): void {
+    if (this.#source?.mode === 'complete') {
+      const byId = new Map(cues.map((c) => [c.id, c]));
+      this.#source = {
+        mode: 'complete',
+        cues: this.#source.cues.map((c) => byId.get(c.id) ?? c),
+      };
+    }
+    this.#scheduler?.patchCues(cues);
+  }
+
   /** Sin frases (cargando otro vídeo, sin subtítulos...). */
   clearCues(videoId?: string): void {
     this.#source = null;
@@ -129,6 +143,7 @@ export class PlaybackController {
           ...(this.#opts.cancelFrame ? { cancelFrame: this.#opts.cancelFrame } : {}),
           ...(this.#videoId ? { videoId: this.#videoId } : {}),
           ...(this.#opts.logger ? { logger: this.#opts.logger } : {}),
+          ...(this.#opts.isPending ? { isPending: this.#opts.isPending } : {}),
           onState: (state) => this.#emit(state),
         });
         this.#scheduler.setSource(this.#source, this.#videoId);

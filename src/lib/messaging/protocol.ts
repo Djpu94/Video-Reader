@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PlaybackStateSchema } from '../contracts/playback';
 import { SubtitlesStateSchema } from '../contracts/subtitles';
+import { DownloadProgressSchema } from '../translation/protocol';
 
 /*
  * Catálogo de mensajes runtime (content ↔ SW ↔ popup/opciones ↔ offscreen).
@@ -37,6 +38,8 @@ export const MESSAGES = {
   'background/subtitles-state': def({ state: SubtitlesStateSchema }, z.null()),
   /** Evento playback:state; el SW lo difunde como ui/playback-state. */
   'background/playback-state': def({ state: PlaybackStateSchema }, z.null()),
+  /** El offscreen avisa de que tiene trabajos en curso (mantiene vivo el SW que los reenvía). */
+  'background/keepalive': def({}, z.null()),
   // popup / opciones → SW
   'background/ping': def({}, Pong('background')),
   'background/get-tab-state': def(
@@ -72,6 +75,8 @@ export const MESSAGES = {
   ),
   'ui/subtitles-state': def({ tabId: z.number().int(), state: SubtitlesStateSchema }, z.null()),
   'ui/playback-state': def({ tabId: z.number().int(), state: PlaybackStateSchema }, z.null()),
+  /** Avance de la descarga de un paquete/modelo de idioma (desde el offscreen). */
+  'ui/translation-progress': def({ progress: DownloadProgressSchema }, z.null()),
 } as const;
 
 type Catalog = typeof MESSAGES;

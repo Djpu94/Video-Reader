@@ -26,6 +26,8 @@ export interface CuesEvent {
   mode: 'complete' | 'live';
   append: boolean;
   cues: Cue[];
+  /** Pista de la que salen (opcional, prompt 5: clave de la caché de traducciones). */
+  trackId?: string;
 }
 
 interface CacheEntry {
@@ -191,9 +193,15 @@ export class SubtitleOrchestrator {
 
   /** Últimas frases como evento de lista completa (para quien se conecta tarde). */
   currentCues(): CuesEvent | undefined {
-    const { status, videoId, mode } = this.#state;
+    const { status, videoId, mode, track } = this.#state;
     if (status !== 'ready' || !videoId || !mode) return undefined;
-    return { videoId, mode, append: false, cues: [...this.#cues] };
+    return {
+      videoId,
+      mode,
+      append: false,
+      cues: [...this.#cues],
+      ...(track ? { trackId: track.id } : {}),
+    };
   }
 
   #emitCues(event: CuesEvent) {
@@ -208,7 +216,15 @@ export class SubtitleOrchestrator {
     this.#cues = entry.cues;
     this.#tracks = entry.tracks;
     const videoId = this.#videoId ?? undefined;
-    if (videoId) this.#emitCues({ videoId, mode, append: false, cues: [...entry.cues] });
+    if (videoId) {
+      this.#emitCues({
+        videoId,
+        mode,
+        append: false,
+        cues: [...entry.cues],
+        trackId: entry.track.id,
+      });
+    }
     this.#log.info(
       `Lee YouTube: ${entry.cues.length} frases · ${entry.track.lang} · ${entry.track.kind} · fuente: ${entry.source}`,
     );
@@ -266,7 +282,7 @@ export class SubtitleOrchestrator {
       const lang = needsLang() ? undefined : track.lang;
       const added = lang ? batch.map((c) => ({ ...c, lang })) : batch;
       this.#cues = [...this.#cues, ...added];
-      this.#emitCues({ videoId, mode: 'live', append: true, cues: added });
+      this.#emitCues({ videoId, mode: 'live', append: true, cues: added, trackId: track.id });
       this.#emit({ ...this.#state, cueCount: this.#cues.length });
       maybeDetect();
     });

@@ -16,7 +16,12 @@ function setup(over: Partial<PopupViewProps> = {}) {
     onSelectTrack: vi.fn(),
     onSample: vi.fn(),
     onOpenVoicePicker: vi.fn(),
-    links: { voice: 'opt#voz', sync: 'opt#sync', shortcuts: 'chrome://extensions/shortcuts' },
+    links: {
+      transcript: 'sidepanel.html',
+      voice: 'opt#voz',
+      sync: 'opt#sync',
+      shortcuts: 'chrome://extensions/shortcuts',
+    },
     onOpenLink: vi.fn(),
     ...over,
   };
@@ -170,12 +175,15 @@ describe('PopupView: controles', () => {
     const props = setup();
     const nav = screen.getByRole('navigation', { name: 'Accesos rápidos' });
     expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
+      'Transcripción',
       'Ajustes',
       'Sincronización',
       'Atajos',
     ]);
     fireEvent.click(screen.getByRole('link', { name: 'Sincronización' }));
     expect(props.onOpenLink).toHaveBeenCalledWith('sync');
+    fireEvent.click(screen.getByRole('link', { name: 'Transcripción' }));
+    expect(props.onOpenLink).toHaveBeenCalledWith('transcript');
   });
 
   it('todos los botones, barras y selectores tienen nombre accesible', () => {

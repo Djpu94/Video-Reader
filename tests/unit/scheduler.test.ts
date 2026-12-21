@@ -358,6 +358,34 @@ describe('Scheduler: fuente live', () => {
   });
 });
 
+describe('Scheduler: palabra que suena (prompt 7)', () => {
+  it('reenvía las palabras de la frase en curso y descarta las de una frase ya cortada', async () => {
+    const speech = new FakeSpeech();
+    const media = new FakeMedia();
+    const words: string[] = [];
+    const scheduler = new Scheduler({
+      speech,
+      media,
+      settings: SETTINGS,
+      onSpeech: (e) => {
+        if (e.type === 'word') words.push(`${e.cue.id}@${e.word.charIndex}`);
+      },
+    });
+    scheduler.setSource({ mode: 'complete', cues: CUES });
+    void media.play();
+    media.currentTime = 1;
+    media.emit('timeupdate');
+    await vi.advanceTimersByTimeAsync(0);
+    const firstHooks = speech.hooks;
+
+    firstHooks?.onWord?.({ charIndex: 0, charLength: 10 });
+    media.pause(); // corta la frase
+    firstHooks?.onWord?.({ charIndex: 5, charLength: 5 });
+
+    expect(words).toEqual(['c0@0']);
+  });
+});
+
 describe('Scheduler: frases traducidas (prompt 5)', () => {
   it('espera a una frase pendiente dentro de su ventana y la lee en cuanto llega el texto', async () => {
     const pending = new Set(['c0']);

@@ -30,6 +30,18 @@ export interface FakeYouTubeOptions {
   screenLines?: string[];
   /** El <video> reproduce un WAV silencioso de 30 s (el tiempo avanza de verdad). */
   playableMedia?: boolean;
+  /** Subtítulos manuales generados: N frases de 2 s (en vez del fixture de 4). */
+  generatedCues?: number;
+}
+
+/** json3 con `count` frases "Frase número i" de 2 s cada una. */
+function generatedJson3(count: number): string {
+  const events = Array.from({ length: count }, (_, i) => ({
+    tStartMs: i * 2_000,
+    dDurationMs: 1_800,
+    segs: [{ utf8: `Frase número ${i + 1} de la transcripción larga` }],
+  }));
+  return JSON.stringify({ wireMagic: 'pb3', events });
 }
 
 /** WAV PCM 8 bits mono de silencio. */
@@ -139,9 +151,29 @@ export async function mockYouTube(context: BrowserContext, opts: FakeYouTubeOpti
     route.fulfill({ contentType: 'text/html', body: playerHtml(opts) }),
   );
   // Las rutas registradas después tienen prioridad.
-  await context.route('https://www.youtube.com/fake-media.wav', (route) =>
-    route.fulfill({ contentType: 'audio/wav', body: silentWav(30) }),
-  );
+  // Con Range (206) como un servidor real: sin él, el <video> no admite saltos (seekable vacío).
+  const media = silentWav(30);
+  await context.route('https://www.youtube.com/fake-media.wav', (route) => {
+    const range = /bytes=(\d+)-(\d*)/.exec(route.request().headers().range ?? '');
+    if (!range) {
+      return route.fulfill({
+        contentType: 'audio/wav',
+        body: media,
+        headers: { 'accept-ranges': 'bytes' },
+      });
+    }
+    const start = Number(range[1]);
+    const end = range[2] ? Number(range[2]) : media.length - 1;
+    return route.fulfill({
+      status: 206,
+      contentType: 'audio/wav',
+      body: media.subarray(start, end + 1),
+      headers: {
+        'accept-ranges': 'bytes',
+        'content-range': `bytes ${start}-${end}/${media.length}`,
+      },
+    });
+  });
   await context.route('https://www.youtube.com/api/timedtext**', (route) => {
     hits.timedtext++;
     const url = new URL(route.request().url());
@@ -149,7 +181,7 @@ export async function mockYouTube(context: BrowserContext, opts: FakeYouTubeOpti
     const body =
       opts.timedtext === false || url.searchParams.get('lang') !== 'en'
         ? '' // lo que devuelve YouTube sin token válido
-        : fixture(auto ? 'json3/auto-en.json' : 'json3/manual-en.json');
+        : manualOrAuto(auto);
     return route.fulfill({ status: 200, contentType: 'application/json', body });
   });
   await context.route('https://www.youtube.com/youtubei/v1/get_transcript**', (route) => {
@@ -162,4 +194,9 @@ export async function mockYouTube(context: BrowserContext, opts: FakeYouTubeOpti
         });
   });
   return hits;
+
+  function manualOrAuto(auto: boolean): string {
+    if (opts.generatedCues && !auto) return generatedJson3(opts.generatedCues);
+    return fixture(auto ? 'json3/auto-en.json' : 'json3/manual-en.json');
+  }
 }

@@ -25,6 +25,7 @@ src/
     youtube-main.content.ts  content script, MAIN world (puente postMessage)
     popup/                   popup (360 px): interruptor, estado, voz, velocidad, idioma
     options/                 opciones: App (contenedor), OptionsView y una sección por archivo
+    sidepanel/               panel lateral: transcripción navegable (búsqueda, saltos, controles)
     offscreen/               documento offscreen (aún no se crea en runtime)
   lib/
     contracts/   Cue, Track, Voice (Zod) e interfaces de proveedores
@@ -326,3 +327,42 @@ El caso **modelo corrupto** (error claro y voz del sistema) está en
    `const d = await navigator.storage.getDirectory(); const v = await d.getDirectoryHandle('voices'); const w = await (await v.getFileHandle('es_ES-davefx-medium.onnx')).createWritable(); await w.write('roto'); await w.close(); location.reload();`
    Al volver a reproducir, el botón del reproductor avisa de que la voz está dañada y suena la del
    sistema. Bórrala y descárgala de nuevo desde Opciones.
+
+## Panel de transcripción (prompt 7)
+
+Un panel lateral (`chrome.sidePanel`, `src/entrypoints/sidepanel/`) para ver, buscar y recorrer lo
+que se está leyendo. Se abre desde el popup → **Transcripción** y sigue a la pestaña activa de su
+ventana.
+
+- **Solo por el bus:** el panel no toca la página. Pide `content/get-transcript` (la primera vez
+  completa; después solo lo cambiado desde su `revision`) cuando llega `ui/transcript-changed`,
+  sigue `ui/playback-state` y `ui/speech-word`, y salta con `content/seek`. En el content script,
+  `TranscriptFeed` (`src/lib/playback/transcript-feed.ts`) junta las frases originales con su
+  traducción y agrupa los avisos (250 ms).
+- **Lista virtualizada** (`src/lib/ui/virtual-list.ts`): solo se pintan las filas visibles más un
+  margen; las alturas se miden con `ResizeObserver` y se recuerdan por frase y vista. Sigue a la
+  frase que suena hasta que la persona se desplaza (rueda, arrastre, teclado o búsqueda); entonces
+  aparece **Volver a la frase actual** si esa frase quedó fuera de la vista.
+- **Palabra que suena:** el planificador emite eventos `word` (`SpeechHooks.onWord`). Voz del
+  sistema: `onboundary` (si la voz no da la longitud, se completa con la palabra del texto). Voz
+  neuronal: estimación proporcional a la duración real del clip (`playWordTimeline`).
+- **Búsqueda** sin mayúsculas ni tildes, con "N de M" y anterior/siguiente (Intro / Mayús+Intro).
+  Clic o Intro en una frase salta el vídeo a su inicio y la lectura sigue desde ahí.
+- **Original / traducción** cuando se traduce; una traducción aún en camino se ve en cursiva con
+  el original.
+- **Controles rápidos:** pausar/reanudar, velocidad y desfase por pasos (los clics seguidos se
+  guardan juntos). Anuncio, sin subtítulos y error de captura (con "Activar CC por mí") se avisan
+  dentro del panel.
+- **Teclado:** una sola parada de tabulación en la lista; flechas, Re Pág/Av Pág, Inicio/Fin.
+  La frase actual lleva `aria-current="true"`; cada fila, `aria-posinset`/`aria-setsize`.
+- **Rendimiento:** la E2E `tests/e2e/transcript.spec.ts` carga 2.000 frases, se desplaza con la
+  rueda y salta al final con el teclado sin ninguna tarea larga (> 50 ms) y con menos de 80 filas
+  en el DOM.
+
+### Prueba manual
+
+1. En un vídeo con subtítulos, popup → **Transcripción**: se abre el panel lateral.
+2. Dale a play: la frase que suena se marca y su palabra se resalta; la lista la sigue.
+3. Desplázate con la rueda: aparece **Volver a la frase actual**. Busca una palabra y recorre los
+   resultados con Intro. Haz clic en una frase: el vídeo salta y la voz sigue desde ahí.
+4. Con "Traducir a…" activo, alterna **Original / Traducción**.

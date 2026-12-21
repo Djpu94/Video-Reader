@@ -28,6 +28,8 @@ function ensureRouter() {
     'ui/subtitles-state': dispatch('ui/subtitles-state'),
     'ui/playback-state': dispatch('ui/playback-state'),
     'ui/translation-progress': dispatch('ui/translation-progress'),
+    'ui/transcript-changed': dispatch('ui/transcript-changed'),
+    'ui/speech-word': dispatch('ui/speech-word'),
   }).listen();
 }
 

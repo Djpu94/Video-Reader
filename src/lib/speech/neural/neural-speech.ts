@@ -1,8 +1,9 @@
-import type { SpeechRequest, Voice } from '../../contracts';
+import type { SpeechHooks, SpeechRequest, Voice } from '../../contracts';
 import { jobId, runOffscreenJob } from '../../offscreen/client';
 import { JobError } from '../../offscreen/jobs';
 import type { SchedulerSpeech } from '../../playback/scheduler';
 import { abortError } from '../../util/async';
+import { playWordTimeline } from '../words';
 import { isNeuralVoiceId, NEURAL_CATALOG, toNeuralVoice } from './catalog';
 import { TTS_ERRORS, type TtsChunk, TtsChunkSchema, type TtsPayload } from './protocol';
 
@@ -113,15 +114,26 @@ export class NeuralSpeech implements SchedulerSpeech {
       .finally(() => this.#inFlight.delete(key));
   }
 
-  async speak(req: SpeechRequest, signal: AbortSignal): Promise<{ durationMs: number }> {
+  async speak(
+    req: SpeechRequest,
+    signal: AbortSignal,
+    hooks?: SpeechHooks,
+  ): Promise<{ durationMs: number }> {
     const { voiceId } = req;
-    if (!this.#isUsable(voiceId)) return this.#deps.system.speak(this.#toSystem(req), signal);
+    if (!this.#isUsable(voiceId)) {
+      return this.#deps.system.speak(this.#toSystem(req), signal, hooks);
+    }
     const started = performance.now();
+    // Sin eventos de palabra en Piper: se estiman con la duración real del clip.
+    const words = new AbortController();
     try {
       await this.#deps.runJob(
         { op: 'speak', voiceId, text: req.text, rate: req.rate, volume: req.volume },
         (chunk) => {
-          if (chunk.kind === 'started') this.#deps.onAudioStart?.(performance.now() - started, req);
+          if (chunk.kind !== 'started') return;
+          this.#deps.onAudioStart?.(performance.now() - started, req);
+          if (hooks?.onWord)
+            playWordTimeline(req.text, chunk.durationMs, hooks.onWord, words.signal);
         },
         signal,
       );
@@ -129,7 +141,9 @@ export class NeuralSpeech implements SchedulerSpeech {
     } catch (error) {
       if (signal.aborted) throw abortError();
       this.#onError(voiceId, error);
-      return this.#deps.system.speak(this.#toSystem(req), signal);
+      return this.#deps.system.speak(this.#toSystem(req), signal, hooks);
+    } finally {
+      words.abort();
     }
   }
 

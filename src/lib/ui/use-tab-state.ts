@@ -15,10 +15,13 @@ export interface TabState {
   playback: PlaybackState | null;
 }
 
-/** Pestaña objetivo: `?tabId=` (tests) o la pestaña activa. */
-async function resolveTabId(): Promise<number | null> {
+/** `?tabId=` fija la pestaña (tests); si no, se usa la activa. */
+function fixedTabId(): number | null {
   const param = Number(new URLSearchParams(location.search).get('tabId'));
-  if (Number.isInteger(param) && param > 0) return param;
+  return Number.isInteger(param) && param > 0 ? param : null;
+}
+
+async function activeTabId(): Promise<number | null> {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
   return tab?.id ?? null;
 }
@@ -39,7 +42,22 @@ export function useTabState(): TabState & { refresh: () => void } {
   videoRef.current = state.videoId;
 
   useEffect(() => {
-    void resolveTabId().then(setTabId);
+    const fixed = fixedTabId();
+    if (fixed !== null) {
+      setTabId(fixed);
+      return;
+    }
+    void activeTabId().then(setTabId);
+    // El panel lateral sigue abierto al cambiar de pestaña: pasa a la nueva de su ventana.
+    let windowId: number | undefined;
+    void browser.windows.getCurrent().then((win) => {
+      windowId = win.id;
+    });
+    const onActivated = (info: { tabId: number; windowId: number }) => {
+      if (info.windowId === windowId) setTabId(info.tabId);
+    };
+    browser.tabs.onActivated.addListener(onActivated);
+    return () => browser.tabs.onActivated.removeListener(onActivated);
   }, []);
 
   const refresh = useCallback(() => {

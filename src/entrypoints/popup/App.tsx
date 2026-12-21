@@ -14,6 +14,7 @@ import { VoicePicker } from '@/lib/ui/voice/VoicePicker';
 import { PopupView, type QuickLink, readingLang, trackLanguage } from './PopupView';
 
 const LINKS: Record<QuickLink, string> = {
+  transcript: browser.runtime.getURL('/sidepanel.html'),
   voice: browser.runtime.getURL('/options.html#voz'),
   sync: browser.runtime.getURL('/options.html#sync'),
   shortcuts: 'chrome://extensions/shortcuts',
@@ -69,7 +70,8 @@ export function App() {
         }
         links={LINKS}
         onOpenLink={(link) => {
-          void browser.tabs.create({ url: LINKS[link] });
+          if (link === 'transcript') openTranscriptPanel(tab.tabId);
+          else void browser.tabs.create({ url: LINKS[link] });
           window.close();
         }}
       />
@@ -89,4 +91,18 @@ export function App() {
       <Toast message={toast.message} />
     </>
   );
+}
+
+/**
+ * Abre el panel lateral de la transcripción. Debe llamarse en el mismo gesto del clic (Chrome
+ * no abre el panel después de un await).
+ */
+function openTranscriptPanel(tabId: number | null | undefined) {
+  if (tabId == null) {
+    void browser.tabs.create({ url: LINKS.transcript });
+    return;
+  }
+  browser.sidePanel
+    .open({ tabId })
+    .catch((error: unknown) => console.warn('[Lee YouTube] no se pudo abrir el panel', error));
 }

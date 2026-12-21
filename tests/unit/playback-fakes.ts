@@ -1,4 +1,4 @@
-import type { Cue, SpeechRequest, Voice } from '@/lib/contracts';
+import type { Cue, SpeechHooks, SpeechRequest, Voice } from '@/lib/contracts';
 import type { AdSignal, MediaLike } from '@/lib/playback/media';
 import type { SchedulerSettings, SchedulerSpeech } from '@/lib/playback/scheduler';
 import { abortError } from '@/lib/util/async';
@@ -85,6 +85,8 @@ export class FakeSpeech implements SchedulerSpeech {
   readonly requests: SpeechRequest[] = [];
   readonly log: string[] = [];
   active: SpeechRequest | undefined;
+  /** Avisos de la última locución (para emitir palabras desde el test). */
+  hooks: SpeechHooks | undefined;
   cancels = 0;
   constructor(public msPerChar = 50) {}
   async listVoices(): Promise<Voice[]> {
@@ -96,8 +98,9 @@ export class FakeSpeech implements SchedulerSpeech {
   estimateDurationMs(text: string, rate: number) {
     return Math.round((text.length * this.msPerChar) / rate);
   }
-  speak(req: SpeechRequest, signal: AbortSignal) {
+  speak(req: SpeechRequest, signal: AbortSignal, hooks?: SpeechHooks) {
     this.requests.push(req);
+    this.hooks = hooks;
     this.log.push(`start ${req.text}`);
     this.active = req;
     return new Promise<{ durationMs: number }>((resolve, reject) => {

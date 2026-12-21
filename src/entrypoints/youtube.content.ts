@@ -7,6 +7,7 @@ import { createIsolatedBridge, createNonce } from '@/lib/messaging/page-bridge';
 import { jobId, runOffscreenJob } from '@/lib/offscreen/client';
 import { PlaybackController } from '@/lib/playback/controller';
 import { playerAdSignal } from '@/lib/playback/media';
+import { TranscriptFeed } from '@/lib/playback/transcript-feed';
 import type { Settings } from '@/lib/settings/schema';
 import { getSettings, updateSettings, watchSettings } from '@/lib/settings/store';
 import { FakeSpeechProvider } from '@/lib/speech/fake-speech';
@@ -73,17 +74,41 @@ export default defineContentScript({
       requestFrame: (cb) => requestAnimationFrame(cb),
       cancelFrame: (id) => cancelAnimationFrame(id),
       onState: (state) => notify({ type: 'background/playback-state', state }),
-      onSpeech: (e) =>
+      onSpeech: (e) => {
+        if (e.type === 'word') {
+          const translated = e.cue.source === 'translated';
+          notify({
+            type: 'background/speech-word',
+            word: { cueId: e.cue.id, translated, ...e.word },
+          });
+          return;
+        }
         console.debug(
           `[Lee YouTube voz] ${e.type} ${e.cue.id}${e.rate ? ` ×${e.rate.toFixed(2)}` : ''}: ${e.cue.text}`,
-        ),
+        );
+      },
       logger: console,
       isPending: (cue) => translator.isPending(cue),
     });
 
+    // Transcripción para el panel lateral (prompt 7): originales + lo que se lee.
+    const transcript = new TranscriptFeed({
+      onChange: (id, revision) =>
+        notify({ type: 'background/transcript-changed', videoId: id, revision }),
+    });
+
     // Traducción local (prompt 5): frases traducidas con los mismos tiempos.
     const translator = new CueTranslator({
-      output: playback,
+      output: {
+        setCues: (update) => {
+          playback.setCues(update);
+          transcript.setRead(update.cues, !update.append);
+        },
+        patchCues: (cues) => {
+          playback.patchCues(cues);
+          transcript.setRead(cues, false);
+        },
+      },
       getTimeMs: () => (findVideo()?.currentTime ?? 0) * 1000,
       translate: (payload, onChunk, signal) =>
         runOffscreenJob(
@@ -110,10 +135,12 @@ export default defineContentScript({
           if (msg.state.status !== 'ready') {
             translator.clear();
             playback.clearCues(msg.state.videoId);
+            transcript.clear(msg.state.videoId ?? null);
           }
           notify({ type: 'background/subtitles-state', state: msg.state });
           break;
         case 'main/cues':
+          transcript.setOriginal(msg); // antes: push entrega ya lo que se lee
           translator.push(msg);
           break;
       }
@@ -144,6 +171,13 @@ export default defineContentScript({
         }
         video.pause();
         return { paused: true };
+      },
+      'content/get-transcript': ({ sinceRevision }) => transcript.snapshot(sinceRevision),
+      'content/seek': ({ timeMs }) => {
+        const video = findVideo();
+        // El planificador ve el seek y sigue leyendo desde la frase de ese momento.
+        if (video) video.currentTime = timeMs / 1000;
+        return null;
       },
       'content/announce': ({ text }) => {
         button?.announce(text);
@@ -189,6 +223,7 @@ export default defineContentScript({
       stopRouter();
       bridge.dispose();
       translator.dispose();
+      transcript.dispose();
       playback.dispose();
       button?.dispose();
     });

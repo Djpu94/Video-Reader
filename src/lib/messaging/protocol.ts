@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PlaybackStateSchema } from '../contracts/playback';
 import { SubtitlesStateSchema } from '../contracts/subtitles';
+import { SpeechWordSchema, TranscriptSchema } from '../contracts/transcript';
 import { DownloadProgressSchema } from '../translation/protocol';
 
 /*
@@ -38,6 +39,13 @@ export const MESSAGES = {
   'background/subtitles-state': def({ state: SubtitlesStateSchema }, z.null()),
   /** Evento playback:state; el SW lo difunde como ui/playback-state. */
   'background/playback-state': def({ state: PlaybackStateSchema }, z.null()),
+  /** La transcripción cambió (frases nuevas o traducidas); el SW lo difunde a la UI. */
+  'background/transcript-changed': def(
+    { videoId: VideoIdSchema.nullable(), revision: z.number().int().nonnegative() },
+    z.null(),
+  ),
+  /** Palabra que empieza a sonar; el SW la difunde como ui/speech-word. */
+  'background/speech-word': def({ word: SpeechWordSchema }, z.null()),
   /** El offscreen avisa de que tiene trabajos en curso (mantiene vivo el SW que los reenvía). */
   'background/keepalive': def({}, z.null()),
   // popup / opciones → SW
@@ -64,6 +72,14 @@ export const MESSAGES = {
   'content/get-subtitles-state': def({}, SubtitlesStateSchema),
   'content/select-track': def({ trackId: z.string().min(1) }, z.null()),
   'content/get-playback-state': def({}, PlaybackStateSchema),
+  // panel lateral → content (prompt 7)
+  /** Transcripción completa, o solo lo cambiado después de `sinceRevision`. */
+  'content/get-transcript': def(
+    { sinceRevision: z.number().int().nonnegative().optional() },
+    TranscriptSchema,
+  ),
+  /** Salta el vídeo a `timeMs`; la lectura sigue desde ahí. */
+  'content/seek': def({ timeMs: z.number().int().nonnegative() }, z.null()),
   /** "Activar CC por mí": enciende los subtítulos del reproductor y reintenta la carga. */
   'content/enable-cc': def({}, z.null()),
   // SW → offscreen
@@ -75,6 +91,15 @@ export const MESSAGES = {
   ),
   'ui/subtitles-state': def({ tabId: z.number().int(), state: SubtitlesStateSchema }, z.null()),
   'ui/playback-state': def({ tabId: z.number().int(), state: PlaybackStateSchema }, z.null()),
+  'ui/transcript-changed': def(
+    {
+      tabId: z.number().int(),
+      videoId: VideoIdSchema.nullable(),
+      revision: z.number().int().nonnegative(),
+    },
+    z.null(),
+  ),
+  'ui/speech-word': def({ tabId: z.number().int(), word: SpeechWordSchema }, z.null()),
   /** Avance de la descarga de un paquete/modelo de idioma (desde el offscreen). */
   'ui/translation-progress': def({ progress: DownloadProgressSchema }, z.null()),
 } as const;

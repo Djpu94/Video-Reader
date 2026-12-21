@@ -15,6 +15,8 @@ function makeRouter() {
       'background/subtitles-state': () => null,
       'background/playback-state': () => null,
       'background/keepalive': () => null,
+      'background/transcript-changed': () => null,
+      'background/speech-word': () => null,
       'background/ping': () => ({ pong: true, from: 'background' }),
       'background/get-tab-state': () => {
         throw new Error('boom');

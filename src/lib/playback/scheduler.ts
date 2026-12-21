@@ -1,10 +1,15 @@
-import type { Cue, CueSource, PlaybackState, SpeechProvider } from '../contracts';
+import type { Cue, CueSource, PlaybackState, SpeechProvider, SpeechRequest } from '../contracts';
 import type { FitPolicy } from '../settings/schema';
 import { lookupByLang } from '../speech/voices';
 import { isAbortError } from '../util/async';
 import type { AdSignal, MediaLike } from './media';
-import { identityTransform, type TransformText } from './text';
 import { VolumeController } from './volume';
+
+/** Hook del pipeline de texto antes de hablar. Devolver '' hace que la frase no se lea. */
+export type TransformText = (cue: Cue) => string;
+
+/** Por ahora no hace nada; los filtros llegan en el prompt 8. */
+const identityTransform: TransformText = (cue) => cue.text;
 
 export interface SchedulerSettings {
   /** Multiplicador de velocidad de la voz elegido por el usuario. */
@@ -58,6 +63,9 @@ export const SEEK_TOLERANCE_MS = 300;
 /** Pausa entre frases sin subir el volumen (evita bombeo entre frases seguidas). */
 export const UNDUCK_DELAY_MS = 250;
 const PREPARE_AHEAD_MS = 2_000;
+/** Síntesis adelantada (voces neuronales): cuántas frases y hasta qué distancia en el vídeo. */
+export const PREFETCH_COUNT = 3;
+export const PREFETCH_HORIZON_MS = 30_000;
 const MIN_LIVE_WINDOW_MS = 1_500;
 
 const SPEECH_KEYS = ['speed', 'pitch', 'volume'] as const;
@@ -105,6 +113,8 @@ export class Scheduler {
   #next = 0;
   #speaking: Speaking | undefined;
   #prepared: Prepared | undefined;
+  /** Peticiones ya adelantadas al proveedor (texto, voz y velocidad). */
+  readonly #prefetched = new Set<string>();
   #pausedByUs = false;
   #unduckTimer: ReturnType<typeof setTimeout> | undefined;
   #frame: number | undefined;
@@ -273,6 +283,7 @@ export class Scheduler {
 
   #tick = () => {
     this.#updateState();
+    this.#prefetchAhead();
     if (this.#blocked()) return;
     const t = this.#now();
 
@@ -300,12 +311,60 @@ export class Scheduler {
       const index = this.#next++;
       void this.#speak(index, t);
     } else if (trigger - t <= PREPARE_AHEAD_MS && !pending) {
-      this.#prepare(this.#next); // la siguiente frase queda lista de antemano
+      this.#prepared = this.#prepare(this.#next); // la siguiente frase queda lista de antemano
     }
   };
 
+  /**
+   * Síntesis adelantada de las próximas frases. También con el vídeo en pausa: así la primera
+   * frase ya está lista cuando la persona pulsa play.
+   */
+  #prefetchAhead() {
+    if (!this.#opts.speech.prefetch || this.#disposed || this.#media.ended) return;
+    if (this.#opts.ads?.isShowing()) return;
+    const t = this.#now();
+    const last = Math.min(this.#cues.length, this.#next + PREFETCH_COUNT);
+    for (let index = this.#next; index < last; index++) {
+      const cue = this.#cues[index] as Cue;
+      if (this.#trigger(cue) - t > PREFETCH_HORIZON_MS) break;
+      if (this.#opts.isPending?.(cue)) continue;
+      const request = this.#request(index, this.#baseRate());
+      if (!request) continue;
+      const key = `${request.voiceId ?? ''}|${request.rate}|${request.text}`;
+      if (this.#prefetched.has(key)) continue;
+      if (this.#prefetched.size > 500) this.#prefetched.clear();
+      this.#prefetched.add(key);
+      this.#opts.speech.prefetch(request);
+    }
+  }
+
+  /** Velocidad de la voz sin ajuste: la elegida por la persona × la del vídeo. */
+  #baseRate(): number {
+    return this.#settings.speed * (this.#media.playbackRate || 1);
+  }
+
+  /** Lo que se pediría al proveedor para la frase `index` a `rate`; nada si no hay texto. */
+  #request(index: number, rate: number): SpeechRequest | undefined {
+    const { text, voiceId } = this.#prepare(index);
+    if (!text) return undefined;
+    const cue = this.#cues[index] as Cue;
+    return {
+      text,
+      lang: cue.lang,
+      ...(voiceId ? { voiceId } : {}),
+      rate,
+      pitch: this.#settings.pitch,
+      volume: this.#settings.volume,
+    };
+  }
+
   #prepare(index: number): Prepared {
     if (this.#prepared?.index === index) return this.#prepared;
+    return this.#utterance(index);
+  }
+
+  /** Texto y voz de una frase (sin guardar nada). */
+  #utterance(index: number): Prepared {
     const cue = this.#cues[index] as Cue;
     const text = (this.#opts.transformText ?? identityTransform)(cue).trim();
     // La voz elegida para el idioma manda; la favorita es la alternativa.
@@ -313,22 +372,24 @@ export class Scheduler {
       lookupByLang(this.#settings.voiceByLang, cue.lang) ??
       lookupByLang(this.#settings.favoriteVoiceByLang, cue.lang);
     const voiceId = this.#opts.speech.resolveVoiceId?.(cue.lang, preferred) ?? preferred;
-    this.#prepared = { index, text, voiceId };
-    return this.#prepared;
+    return { index, text, voiceId };
   }
 
   async #speak(index: number, t: number): Promise<void> {
     const cue = this.#cues[index] as Cue;
-    const { text, voiceId } = this.#prepare(index);
+    const baseRate = this.#baseRate();
+    const request = this.#request(index, baseRate);
     this.#prepared = undefined;
-    if (!text) return this.#tick();
+    if (!request) return this.#tick();
 
     const s = this.#settings;
     const videoRate = this.#media.playbackRate || 1;
-    const baseRate = s.speed * videoRate;
     const slotEndMs = this.#slotEnd(index);
     const availableMs = (slotEndMs - t) / videoRate;
-    const estimateMs = this.#opts.speech.estimateDurationMs(text, baseRate, voiceId);
+    // La duración real (voz neuronal ya sintetizada) manda sobre la estimación.
+    const estimateMs =
+      this.#opts.speech.measuredDurationMs?.(request) ??
+      this.#opts.speech.estimateDurationMs(request.text, baseRate, request.voiceId);
     let rate = baseRate;
     if (estimateMs > availableMs) {
       if (s.fitPolicy === 'skip') {
@@ -347,17 +408,7 @@ export class Scheduler {
     this.#opts.onSpeech?.({ type: 'start', cue, rate });
     this.#updateState();
     try {
-      await this.#opts.speech.speak(
-        {
-          text,
-          lang: cue.lang,
-          ...(voiceId ? { voiceId } : {}),
-          rate,
-          pitch: s.pitch,
-          volume: s.volume,
-        },
-        controller.signal,
-      );
+      await this.#opts.speech.speak({ ...request, rate }, controller.signal);
       if (this.#speaking?.controller === controller) this.#opts.onSpeech?.({ type: 'end', cue });
     } catch (error) {
       if (!isAbortError(error) && !this.#warnedLangs.has(cue.lang)) {

@@ -38,7 +38,11 @@ export function VoiceCard({ voice, lang, auto, favorite, loading, onSample }: Vo
             </span>
           )}
         </p>
-        <p class="vr-voice-detail">{t('voice.detail', { lang: voiceLanguage(voice) })}</p>
+        <p class="vr-voice-detail">
+          {voice.quality === 'neural'
+            ? t('voice.detailNatural', { lang: voiceLanguage(voice) })
+            : t('voice.detail', { lang: voiceLanguage(voice) })}
+        </p>
       </div>
       <button
         type="button"

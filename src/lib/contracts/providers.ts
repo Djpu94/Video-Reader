@@ -53,6 +53,16 @@ export interface SpeechProvider {
   /** `voiceId` (opcional, prompt 3): la estimación se calibra por voz. */
   estimateDurationMs(text: string, rate: number, voiceId?: string): number;
   cancel(): void;
+  /**
+   * Opcional (prompt 6): empieza a preparar la locución por adelantado (síntesis neuronal).
+   * Idempotente: el planificador puede pedir lo mismo varias veces.
+   */
+  prefetch?(req: SpeechRequest): void;
+  /**
+   * Opcional (prompt 6): duración real a `req.rate` si ya se sintetizó; `undefined` si aún no
+   * se sabe (entonces vale `estimateDurationMs`).
+   */
+  measuredDurationMs?(req: SpeechRequest): number | undefined;
 }
 
 export type TranslationAvailability = 'ready' | 'downloadable' | 'no';

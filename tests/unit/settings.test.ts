@@ -1,14 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
+import { migrateSettings } from '@/lib/settings/migrate';
+import { DEFAULT_SETTINGS, SettingsSchema } from '@/lib/settings/schema';
 import {
-  DEFAULT_SETTINGS,
   getSettings,
-  migrateSettings,
   SETTINGS_STORAGE_KEY,
-  SettingsSchema,
   updateSettings,
   watchSettings,
-} from '@/lib/settings';
+} from '@/lib/settings/store';
 
 beforeEach(() => fakeBrowser.reset());
 

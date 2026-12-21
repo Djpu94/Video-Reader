@@ -1,5 +1,5 @@
 import type { PlaybackState, SubtitlesState, Track, Voice } from '@/lib/contracts';
-import { DEFAULT_SETTINGS, type Settings } from '@/lib/settings';
+import { DEFAULT_SETTINGS, type Settings } from '@/lib/settings/schema';
 
 export const VIDEO = 'dQw4w9WgXcQ';
 

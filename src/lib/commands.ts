@@ -1,4 +1,5 @@
-import { t } from './i18n';
+import { formatSpeed, t } from './i18n';
+import { type Settings, type SettingsPatch, USER_RANGES } from './settings/schema';
 
 /*
  * Atajos de teclado (chrome.commands). Chrome permite sugerir hasta 4; la persona los cambia en
@@ -27,12 +28,44 @@ export function manifestCommands() {
   );
 }
 
-/** Paso y límites de velocidad de los atajos (los mismos que la barra del popup). */
-export const SPEED_STEP = 0.1;
-export const SPEED_MIN = 0.5;
-export const SPEED_MAX = 3;
-
+/** Siguiente velocidad de los atajos: mismo paso y límites que la barra del popup. */
 export function nextSpeed(speed: number, direction: 1 | -1): number {
-  const next = Math.round((speed + direction * SPEED_STEP) * 10) / 10;
-  return Math.min(SPEED_MAX, Math.max(SPEED_MIN, next));
+  const { min, max, step } = USER_RANGES.speed;
+  const next = Math.round((speed + direction * step) * 10) / 10;
+  return Math.min(max, Math.max(min, next));
+}
+
+/** Lo que un atajo necesita del entorno (lo cablea el service worker; los tests lo doblan). */
+export interface CommandDeps {
+  getSettings(): Promise<Settings>;
+  updateSettings(patch: SettingsPatch): Promise<Settings>;
+  /** Pausa o reanuda el vídeo de la pestaña: `true` si quedó en pausa, `null` si no hay vídeo. */
+  togglePause(): Promise<boolean | null>;
+  /** Aviso breve sobre el vídeo (no hace nada fuera de YouTube). */
+  announce(text: string): void;
+}
+
+export async function runCommand(command: CommandName, deps: CommandDeps): Promise<void> {
+  switch (command) {
+    case 'toggle-reading': {
+      const current = await deps.getSettings();
+      const { enabled } = await deps.updateSettings({ enabled: !current.enabled });
+      deps.announce(t(enabled ? 'announce.on' : 'announce.off'));
+      return;
+    }
+    case 'speed-up':
+    case 'speed-down': {
+      const current = await deps.getSettings();
+      const speed = nextSpeed(current.speed, command === 'speed-up' ? 1 : -1);
+      if (speed !== current.speed) await deps.updateSettings({ speed });
+      deps.announce(t('announce.speed', { value: formatSpeed(speed) }));
+      return;
+    }
+    case 'toggle-pause': {
+      const paused = await deps.togglePause();
+      if (paused === null) return;
+      deps.announce(t(paused ? 'announce.paused' : 'announce.playing'));
+      return;
+    }
+  }
 }

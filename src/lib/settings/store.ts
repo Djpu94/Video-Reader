@@ -23,6 +23,11 @@ export async function updateSettings(patch: SettingsPatch): Promise<Settings> {
   return next;
 }
 
+/** Reescribe lo guardado ya migrado (al instalar o actualizar la extensión). */
+export async function saveMigratedSettings(): Promise<void> {
+  await browser.storage.sync.set({ [SETTINGS_STORAGE_KEY]: await getSettings() });
+}
+
 export async function resetSettings(): Promise<void> {
   await browser.storage.sync.remove(SETTINGS_STORAGE_KEY);
 }

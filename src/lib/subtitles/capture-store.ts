@@ -21,7 +21,7 @@ export interface CapturedTimedText {
   at: number;
 }
 
-export type CaptureMatcher = (item: CapturedTimedText) => boolean;
+export type CaptureMatcher = (captured: CapturedTimedText) => boolean;
 
 const MAX_ITEMS = 40;
 
@@ -47,7 +47,7 @@ export function describeTimedText(url: string, status: number, body: string): Ca
 
 interface Waiter {
   match: CaptureMatcher;
-  resolve(item: CapturedTimedText): void;
+  resolve(captured: CapturedTimedText): void;
 }
 
 export class TimedTextCapture {
@@ -65,13 +65,13 @@ export class TimedTextCapture {
   }
 
   record(url: string, status: number, body: string): void {
-    const item = describeTimedText(url, status, body);
-    this.#items.push(item);
+    const captured = describeTimedText(url, status, body);
+    this.#items.push(captured);
     if (this.#items.length > MAX_ITEMS) this.#items.shift();
     for (const w of [...this.#waiters]) {
-      if (w.match(item)) {
+      if (w.match(captured)) {
         this.#waiters.delete(w);
-        w.resolve(item);
+        w.resolve(captured);
       }
     }
   }
@@ -97,9 +97,9 @@ export class TimedTextCapture {
       };
       const waiter: Waiter = {
         match,
-        resolve: (item) => {
+        resolve: (captured) => {
           cleanup();
-          resolve(item);
+          resolve(captured);
         },
       };
       const onAbort = () => {
@@ -124,10 +124,12 @@ export class TimedTextCapture {
     const originalFetch = win.fetch;
     const patchedFetch: typeof fetch = function (this: unknown, input, init) {
       const promise = originalFetch.call(this ?? win, input, init);
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const url = requestUrl(input);
       if (isTimedTextUrl(url)) {
         promise
-          .then(async (res) => record(res.url || url, res.status, await res.clone().text()))
+          .then(async (response) =>
+            record(response.url || url, response.status, await response.clone().text()),
+          )
           .catch(() => {}); // el error de red lo verá el reproductor, no nosotros
       }
       return promise;
@@ -179,4 +181,11 @@ function xhrText(xhr: XMLHttpRequest): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** URL de cualquier argumento válido de fetch(). */
+function requestUrl(input: RequestInfo | URL): string {
+  if (typeof input === 'string') return input;
+  if (input instanceof URL) return input.href;
+  return input.url;
 }

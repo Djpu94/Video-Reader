@@ -50,6 +50,10 @@ description: Arquitectura de la extensión con WXT 0.21 y Manifest V3. Úsala al
 
 - **Petición/respuesta** → bus tipado (`createRouter`, `sendMessage`, `sendToTab`) con el catálogo
   `MESSAGES` de `src/lib/messaging/protocol.ts`. Ver skill `zod`.
+- **Avisos sin respuesta** (difusión a la UI, keepalive, anuncios) → `notify` / `notifyTab`: que no
+  haya receptor es normal y queda en `console.debug`. Nunca `.catch(() => {})` suelto.
+- Lógica de un evento del SW (p. ej. atajos) → función en `lib/` con dependencias inyectadas
+  (`runCommand(command, deps)` en `src/lib/commands.ts`); el SW solo cablea.
 - **Flujos** (progreso, resultados por lotes) → un **puerto por trabajo**: `runOffscreenJob`
   (`src/lib/offscreen/client.ts`) → relay en el SW → `createJobServer` en el offscreen. El puerto
   muere con el trabajo; nunca se reutiliza ni se guarda estado ligado a él.

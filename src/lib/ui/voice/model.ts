@@ -1,6 +1,6 @@
 import type { Voice } from '../../contracts';
-import { languageName } from '../../i18n';
-import type { Settings } from '../../settings';
+import { languageLabel, languageName } from '../../i18n';
+import type { Settings } from '../../settings/schema';
 import { lookupByLang } from '../../speech/voices';
 
 /** "es-ES" → "es". Los ajustes de voz se guardan por idioma base. */
@@ -40,7 +40,8 @@ export function effectiveVoice(
   const id = chosenVoiceId(s, lang) ?? favoriteVoiceId(s, lang);
   const found = id ? voices.find((v) => v.id === id) : undefined;
   if (found) return { voice: found, auto: false };
-  const list = voicesFor(voices, lang);
+  // Sin preferencia suena una voz ya instalada (una natural sin descargar no puede sonar).
+  const list = voicesFor(voices, lang).filter((v) => v.installed);
   return { voice: list.find((v) => v.id === autoId) ?? list[0], auto: true };
 }
 
@@ -74,5 +75,5 @@ export function toggleFavorite(s: Settings, lang: string, id: string) {
 
 /** "Español (España)" para "es-ES". */
 export function voiceLanguage(v: Voice): string {
-  return languageName(v.lang).replace(/^./, (c) => c.toLocaleUpperCase('es'));
+  return languageLabel(v.lang);
 }

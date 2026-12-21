@@ -42,8 +42,24 @@ export const formatSpeed = (value: number) => t('unit.times', { value: format(va
 /** 500 → "+0,5 s"; 0 → "0 s" */
 export function formatOffset(ms: number): string {
   const s = format(Math.abs(ms) / 1000, 1);
-  const sign = ms > 0 ? '+' : ms < 0 ? '−' : '';
-  return t('unit.seconds', { value: `${sign}${s}` });
+  return t('unit.seconds', { value: `${signOf(ms)}${s}` });
+}
+
+/** Signo tipográfico: "+", "−" (menos, no guion) o nada para el cero. */
+function signOf(value: number): string {
+  if (value > 0) return '+';
+  if (value < 0) return '−';
+  return '';
+}
+
+/** 63221984 → "63 MB" (decimal, como los tamaños de descarga). */
+export function formatBytes(bytes: number): string {
+  const megabytes = bytes / 1_000_000;
+  return new Intl.NumberFormat(UI_LOCALE, {
+    style: 'unit',
+    unit: 'megabyte',
+    maximumFractionDigits: megabytes < 10 ? 1 : 0,
+  }).format(megabytes);
 }
 
 export const formatMs = (ms: number) => t('unit.ms', { value: format(ms, 0) });
@@ -68,6 +84,11 @@ export function languageName(lang: string | undefined): string {
   } catch {
     return lang;
   }
+}
+
+/** Nombre del idioma como etiqueta de lista: "Español (España)". */
+export function languageLabel(lang: string | undefined): string {
+  return languageName(lang).replace(/^./, (c) => c.toLocaleUpperCase(UI_LOCALE));
 }
 
 /** Frase de muestra para oír una voz de `lang` (inglés si no hay una para ese idioma). */

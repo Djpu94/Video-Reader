@@ -10,6 +10,12 @@ const BERGAMOT_DIR = path.join(
   path.dirname(require.resolve('@browsermt/bergamot-translator/package.json')),
   'worker',
 );
+/** Fonemizador de Piper (eSpeak NG en WASM): código, así que va dentro de la extensión. */
+const PIPER_DIR = path.join(
+  path.dirname(require.resolve('@diffusionstudio/piper-wasm/package.json')),
+  'build',
+);
+const PIPER_FILES = ['piper_phonemize.js', 'piper_phonemize.wasm'];
 const BERGAMOT_FILES = [
   'translator-worker.js',
   'bergamot-translator-worker.js',
@@ -28,6 +34,9 @@ export default defineConfig({
           absoluteSrc: path.join(BERGAMOT_DIR, file),
           relativeDest: `bergamot/${file}`,
         });
+      }
+      for (const file of PIPER_FILES) {
+        assets.push({ absoluteSrc: path.join(PIPER_DIR, file), relativeDest: `piper/${file}` });
       }
     },
   },

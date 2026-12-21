@@ -12,7 +12,7 @@ export interface SliderProps {
   onCommit?: (value: number) => void;
   format: (value: number) => string;
   /** Marcas bajo la barra (con su etiqueta). */
-  ticks?: number[];
+  ticks?: readonly number[] | undefined;
   hint?: string;
   disabled?: boolean;
   testId?: string;

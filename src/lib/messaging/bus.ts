@@ -114,8 +114,8 @@ export function createRouter<T extends MessageTarget>(
 
     return (async (): Promise<ResponseEnvelope> => {
       try {
-        const data = await handler(payload, sender);
-        return { ok: true, data: data ?? null };
+        const result = await handler(payload, sender);
+        return { ok: true, data: result ?? null };
       } catch (error) {
         logger.error(LOG_PREFIX, `handler ${type} falló`, error);
         return fail('handler-error', error instanceof Error ? error.message : String(error));
@@ -148,9 +148,9 @@ export function unwrapResponse<K extends MessageType>(type: K, raw: unknown): Re
   const envelope = ResponseEnvelopeSchema.safeParse(raw);
   if (!envelope.success) throw new BusError('invalid-response', `Respuesta mal formada a ${type}`);
   if (!envelope.data.ok) throw new BusError(envelope.data.error.code, envelope.data.error.message);
-  const data = MESSAGES[type].response.safeParse(envelope.data.data);
-  if (!data.success) throw new BusError('invalid-response', `Respuesta inválida a ${type}`);
-  return data.data as ResponseOf<K>;
+  const parsed = MESSAGES[type].response.safeParse(envelope.data.data);
+  if (!parsed.success) throw new BusError('invalid-response', `Respuesta inválida a ${type}`);
+  return parsed.data as ResponseOf<K>;
 }
 
 type RuntimeType = MessageTypeFor<'background' | 'offscreen' | 'ui'>;
@@ -161,6 +161,26 @@ export async function sendMessage<K extends RuntimeType>(
 ): Promise<ResponseOf<K>> {
   const raw: unknown = await browser.runtime.sendMessage(message);
   return unwrapResponse(message.type, raw);
+}
+
+/**
+ * Envío sin respuesta esperada (difusión a popup/opciones, avisos al SW). Que no haya nadie
+ * escuchando es normal (popup cerrado, SW dormido): el fallo se registra en debug y se olvida.
+ */
+export function notify<K extends RuntimeType>(message: MessageOf<K>): void {
+  sendMessage(message).catch((error: unknown) => logUndelivered(message.type, error));
+}
+
+/** Como `notify`, hacia el content script de una pestaña (puede no ser YouTube). */
+export function notifyTab<K extends MessageTypeFor<'content'>>(
+  tabId: number,
+  message: MessageOf<K>,
+): void {
+  sendToTab(tabId, message).catch((error: unknown) => logUndelivered(message.type, error));
+}
+
+function logUndelivered(type: MessageType, error: unknown): void {
+  console.debug(LOG_PREFIX, `${type} sin receptor`, error instanceof Error ? error.message : error);
 }
 
 /** Envía al content script de una pestaña (desde SW o UI). */

@@ -1,11 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
-import {
-  getSettings,
-  type Settings,
-  type SettingsPatch,
-  updateSettings,
-  watchSettings,
-} from '../settings';
+import type { Settings, SettingsPatch } from '../settings/schema';
+import { getSettings, updateSettings, watchSettings } from '../settings/store';
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -15,6 +10,22 @@ export interface UpdateOptions {
    * admite ~120 escrituras por minuto. La UI se actualiza al momento igualmente.
    */
   debounceMs?: number;
+}
+
+/** Escritura diferida de las barras: el cambio se oye en < 1 s y no agota la cuota de sync. */
+export const SLIDER_DEBOUNCE_MS = 200;
+
+type SliderSetting = 'speed' | 'pitch' | 'volume' | 'offsetMs' | 'leadMs';
+
+/** `onInput`/`onCommit` de una barra: guarda en diferido al arrastrar y al momento al soltar. */
+export function sliderHandlers(
+  key: SliderSetting,
+  onUpdate: (patch: SettingsPatch, opts?: UpdateOptions) => void,
+) {
+  return {
+    onInput: (value: number) => onUpdate({ [key]: value }, { debounceMs: SLIDER_DEBOUNCE_MS }),
+    onCommit: (value: number) => onUpdate({ [key]: value }),
+  };
 }
 
 function merge<T extends Settings | SettingsPatch>(base: T, patch: SettingsPatch): T {
@@ -41,7 +52,9 @@ export function useSettings() {
 
   useEffect(() => {
     let alive = true;
-    getSettings().then((s) => alive && setSettings(s));
+    getSettings().then((s) => {
+      if (alive) setSettings(s);
+    });
     // Lo que llega de fuera (otra página, el atajo de teclado) respeta lo que aún no se guardó.
     const stop = watchSettings((next) =>
       setSettings(pending.current ? merge(next, pending.current) : next),

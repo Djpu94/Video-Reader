@@ -30,6 +30,13 @@ export class SwitchableSpeech implements SchedulerSpeech {
   resolveVoiceId(lang: string, preferredId?: string): string | undefined {
     return this.#current.resolveVoiceId?.(lang, preferredId);
   }
+  // Opcionales: sin ellos el planificador no anticipa la síntesis ni usa la duración real.
+  prefetch(req: SpeechRequest): void {
+    this.#current.prefetch?.(req);
+  }
+  measuredDurationMs(req: SpeechRequest): number | undefined {
+    return this.#current.measuredDurationMs?.(req);
+  }
   cancel(): void {
     this.#current.cancel();
   }

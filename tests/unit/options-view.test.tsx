@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fakeBrowser } from 'wxt/testing/fake-browser';
-import { OptionsView, type OptionsViewProps } from '@/entrypoints/options/App';
-import { getSettings } from '@/lib/settings';
+import { OptionsView, type OptionsViewProps } from '@/entrypoints/options/OptionsView';
+import { getSettings } from '@/lib/settings/store';
 import { useSettings } from '@/lib/ui/use-settings';
 import { settings, VOICES } from './ui-fixtures';
 
@@ -14,9 +14,11 @@ function setup(over: Partial<OptionsViewProps> = {}) {
     section: 'voz',
     settings: settings(),
     voices: VOICES,
+    shortcuts: null,
     saveState: 'idle',
     onUpdate: vi.fn(),
     onSample: vi.fn(),
+    onChangeShortcuts: vi.fn(),
     ...over,
   };
   render(<OptionsView {...props} />);
@@ -59,6 +61,28 @@ describe('Página de opciones', () => {
     ).toBe(true);
     fireEvent.click(screen.getByRole('radio', { name: 'Saltar la frase' }));
     expect(props.onUpdate).toHaveBeenCalledWith({ fitPolicy: 'skip' });
+  });
+
+  it('Sincronización: lista los atajos de Chrome y abre la página para cambiarlos', () => {
+    const props = setup({
+      section: 'sync',
+      shortcuts: [
+        { name: 'toggle-reading', description: 'Activar o desactivar', shortcut: 'Alt+Shift+L' },
+        { name: 'speed-up', description: 'Más rápido', shortcut: '' },
+      ],
+    });
+
+    expect(screen.getByText('Alt+Shift+L')).toBeTruthy();
+    expect(screen.getByText('Más rápido').nextElementSibling?.textContent).toBe('Sin asignar');
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar atajos' }));
+
+    expect(props.onChangeShortcuts).toHaveBeenCalled();
+  });
+
+  it('Sincronización: sin atajos registrados no muestra la lista', () => {
+    setup({ section: 'sync', shortcuts: [] });
+
+    expect(screen.queryByRole('button', { name: 'Cambiar atajos' })).toBeNull();
   });
 
   it.each([

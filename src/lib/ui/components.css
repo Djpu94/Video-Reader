@@ -546,6 +546,23 @@
   flex-direction: column;
   cursor: pointer;
 }
+.vr-voice-item input[type="radio"]:disabled + label {
+  cursor: default;
+}
+.vr-voice-item {
+  flex-wrap: wrap;
+}
+.vr-voice-download {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 140px;
+}
+.vr-voice-error {
+  color: var(--vr-danger-text);
+  font-size: 12px;
+}
 
 /* ----------------------------- Traducción ----------------------------- */
 .vr-translate {

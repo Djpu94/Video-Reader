@@ -24,10 +24,10 @@ export function routeFor(registry: Registry, from: string, to: string): Pair[] |
 const filesOf = (entry: ModelEntry): ModelFile[] =>
   Object.values(entry).filter((f): f is ModelFile => Boolean(f?.name));
 
-function toBuffers(entry: ModelEntry, data: Map<string, ArrayBuffer>): ModelBuffers {
+function toBuffers(entry: ModelEntry, filesByName: Map<string, ArrayBuffer>): ModelBuffers {
   const get = (part: string) => {
     const file = entry[part];
-    return file ? data.get(file.name) : undefined;
+    return file ? filesByName.get(file.name) : undefined;
   };
   const model = get('model');
   const shortlist = get('lex');
@@ -35,11 +35,21 @@ function toBuffers(entry: ModelEntry, data: Map<string, ArrayBuffer>): ModelBuff
   const src = get('srcvocab');
   const trg = get('trgvocab');
   if (!model || !shortlist) throw new Error('Modelo Bergamot incompleto');
-  const vocabs = vocab ? [vocab] : src && trg ? [src, trg] : null;
-  if (!vocabs) throw new Error('Modelo Bergamot sin vocabulario');
+  const vocabs = vocabularies(vocab, src, trg);
   const config: Record<string, string> = {};
   if (entry.model?.name.endsWith('intgemm8.bin')) config['gemm-precision'] = 'int8shiftAll';
   return { model, shortlist, vocabs, qualityModel: null, config };
+}
+
+/** Un vocabulario compartido o el par origen/destino; sin ninguno, el modelo no sirve. */
+function vocabularies(
+  shared: ArrayBuffer | undefined,
+  source: ArrayBuffer | undefined,
+  target: ArrayBuffer | undefined,
+): ArrayBuffer[] {
+  if (shared) return [shared];
+  if (source && target) return [source, target];
+  throw new Error('Modelo Bergamot sin vocabulario');
 }
 
 export interface BergamotProviderDeps {
@@ -91,14 +101,14 @@ export class BergamotProvider implements TranslationProvider {
     const { route, registry } = found;
     const entries = route.map((p) => registry[`${p.from}${p.to}`] ?? {});
     const all = entries.flatMap(filesOf);
-    const data = await this.#deps.store.getFiles(all, opts);
+    const files = await this.#deps.store.getFiles(all, opts);
     for (const [i, pair] of route.entries()) {
       const key = `${pair.from}${pair.to}`;
       let loading = this.#loading.get(key);
       if (!loading) {
         loading = (async () => {
           if (!(await this.#eng.hasModel(pair))) {
-            await this.#eng.loadModel(pair, toBuffers(entries[i] ?? {}, data));
+            await this.#eng.loadModel(pair, toBuffers(entries[i] ?? {}, files));
           }
         })();
         this.#loading.set(key, loading);

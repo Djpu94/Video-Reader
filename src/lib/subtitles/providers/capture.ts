@@ -1,7 +1,7 @@
 import type { CueSource, SubtitleProvider, Track } from '../../contracts';
 import { enableCaptions, getPlayer } from '../../youtube/player';
 import type { CapturedTimedText, TimedTextCapture } from '../capture-store';
-import { cuesFromJson3, playerTracks } from './shared';
+import { cuesFromJson3, playerTracks } from './track-loading';
 
 export interface CaptureProviderOptions {
   capture: TimedTextCapture;
@@ -13,12 +13,12 @@ export interface CaptureProviderOptions {
 }
 
 /** ¿Esta captura corresponde a `track` de `videoId`? Se ignoran las traducciones (tlang). */
-export function matchesTrack(item: CapturedTimedText, videoId: string, track: Track): boolean {
+export function matchesTrack(captured: CapturedTimedText, videoId: string, track: Track): boolean {
   return (
-    item.videoId === videoId &&
-    item.lang === track.lang &&
-    (item.kind === 'asr') === (track.kind === 'auto') &&
-    !item.tlang
+    captured.videoId === videoId &&
+    captured.lang === track.lang &&
+    (captured.kind === 'asr') === (track.kind === 'auto') &&
+    !captured.tlang
   );
 }
 
@@ -36,17 +36,17 @@ export function createCaptureProvider(opts: CaptureProviderOptions): SubtitlePro
     },
     listTracks: (videoId) => playerTracks(videoId),
     async load(videoId, track, signal): Promise<CueSource> {
-      const match = (item: CapturedTimedText) => matchesTrack(item, videoId, track);
-      let item = capture.find(match);
-      if (!item) {
+      const match = (captured: CapturedTimedText) => matchesTrack(captured, videoId, track);
+      let captured = capture.find(match);
+      if (!captured) {
         const restore = enableCaptions(track, { hide: hideCaptions }, doc);
         try {
-          item = await capture.waitFor(match, waitMs, signal);
+          captured = await capture.waitFor(match, waitMs, signal);
         } finally {
           restore();
         }
       }
-      return { mode: 'complete', cues: cuesFromJson3(item.body, track) };
+      return { mode: 'complete', cues: cuesFromJson3(captured.body, track) };
     },
   };
 }

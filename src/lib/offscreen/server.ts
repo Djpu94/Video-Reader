@@ -62,11 +62,11 @@ export function createJobServer(handlers: JobHandlers, opts: ServeOptions = {}) 
       setActive(1);
       void (async () => {
         try {
-          for await (const data of handler(job.payload as never, {
+          for await (const chunk of handler(job.payload as never, {
             signal: controller.signal,
             id: job.id,
           })) {
-            post({ type: 'chunk', id: job.id, data });
+            post({ type: 'chunk', id: job.id, data: chunk });
           }
           post({ type: 'done', id: job.id });
         } catch (error) {

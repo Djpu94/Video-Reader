@@ -259,6 +259,7 @@ export default defineContentScript({
       translator.setTarget(translateTarget(effective));
       playback.setSettings(effective);
       button?.setEnabled(stored.enabled);
+      button?.setNeedsCc(stored.enabled && !effective.enabled);
       const profileKey = `${videoId}|${channel?.channelId}`;
       if (channel && channelProfile(stored, channel.channelId) && profileLogged !== profileKey) {
         profileLogged = profileKey;

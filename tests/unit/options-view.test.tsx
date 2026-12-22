@@ -93,7 +93,7 @@ describe('Página de opciones', () => {
 
   it.each([
     ['saving', 'Guardando…'],
-    ['saved', '✓ Guardado'],
+    ['saved', 'Guardado automáticamente'],
     ['error', 'No se pudo guardar. Inténtalo otra vez.'],
   ] as const)('autoguardado: estado %s', (saveState, text) => {
     setup({ saveState });

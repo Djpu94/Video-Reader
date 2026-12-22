@@ -1,5 +1,6 @@
 import type { Voice } from '../../contracts';
 import { languageName, t } from '../../i18n';
+import { Icon } from '../components/Icon';
 import { voiceLanguage } from './model';
 
 export interface VoiceCardProps {
@@ -33,7 +34,7 @@ export function VoiceCard({ voice, lang, auto, favorite, loading, onSample }: Vo
           {auto && <span class="vr-voice-auto"> ({t('voice.auto')})</span>}
           {favorite && (
             <span class="vr-fav-badge">
-              <span aria-hidden="true">★ </span>
+              <Icon name="star" size={12} filled />
               {t('voice.favorite')}
             </span>
           )}
@@ -46,12 +47,11 @@ export function VoiceCard({ voice, lang, auto, favorite, loading, onSample }: Vo
       </div>
       <button
         type="button"
-        class="vr-btn vr-btn-soft"
+        class="vr-icon-btn vr-play-btn"
         aria-label={t('voice.listenLabel', { name: voice.name })}
         onClick={onSample}
       >
-        <span aria-hidden="true">▶ </span>
-        {t('voice.listen')}
+        <Icon name="play" size={16} />
       </button>
     </div>
   );

@@ -2,6 +2,7 @@ import { useId } from 'preact/hooks';
 import type { Voice } from '../../contracts';
 import { formatBytes, formatPercent, languageLabel, languageName, t } from '../../i18n';
 import { Chip } from '../components/Chip';
+import { Icon } from '../components/Icon';
 import { ProgressBar } from '../components/ProgressBar';
 import { Select } from '../components/Select';
 import { baseLang, languagesOf, voiceLanguage, voicesFor } from './model';
@@ -60,6 +61,12 @@ export function VoiceList(props: VoiceListProps) {
           </ul>
         )}
       </fieldset>
+      {props.neural && (
+        <p class="vr-voice-note">
+          <Icon name="shield" size={16} />
+          {t('voice.picker.note')}
+        </p>
+      )}
     </div>
   );
 }
@@ -92,7 +99,7 @@ function VoiceRow(props: VoiceRowProps) {
       />
       <label for={props.inputId}>
         <span class="vr-voice-name">
-          {voice.name} {isNatural && <Chip tone="accent">{t('voice.natural')}</Chip>}
+          {voice.name} {isNatural ? <Chip tone="accent">{t('voice.natural')}</Chip> : null}
         </span>
         <span class="vr-voice-detail">
           {voiceLanguage(voice)}
@@ -122,12 +129,11 @@ function InstalledActions(props: VoiceRowProps & { isFavorite: boolean }) {
     <>
       <button
         type="button"
-        class="vr-btn vr-btn-soft vr-btn-sm"
+        class="vr-icon-btn vr-play-btn"
         aria-label={t('voice.listenLabel', { name: voice.name })}
         onClick={() => props.onSample(voice)}
       >
-        <span aria-hidden="true">▶ </span>
-        {t('voice.listen')}
+        <Icon name="play" size={14} />
       </button>
       <button
         type="button"
@@ -140,7 +146,7 @@ function InstalledActions(props: VoiceRowProps & { isFavorite: boolean }) {
         }
         onClick={() => props.onToggleFavorite(voice)}
       >
-        <span aria-hidden="true">{isFavorite ? '★' : '☆'}</span>
+        <Icon name="star" size={18} filled={isFavorite} />
       </button>
       {onRemove && (
         <button

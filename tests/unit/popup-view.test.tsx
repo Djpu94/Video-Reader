@@ -50,7 +50,7 @@ describe('PopupView: una vista para cada estado', () => {
   });
 
   it.each([
-    ['reading', 'Leyendo ahora…'],
+    ['reading', 'Leyendo'],
     ['paused', 'En pausa'],
     ['ad', 'Anuncio'],
     ['idle', 'Listo'],
@@ -67,7 +67,7 @@ describe('PopupView: una vista para cada estado', () => {
 
   it('sin subtítulos: lo explica', () => {
     setup(withState(SUBTITLES['no-subtitles'], PLAYBACK.idle));
-    expect(screen.getByText('Este vídeo no tiene subtítulos')).toBeTruthy();
+    expect(screen.getByText('Este vídeo no trae subtítulos')).toBeTruthy();
   });
 
   it('subtítulos listos: aviso discreto', () => {
@@ -174,12 +174,10 @@ describe('PopupView: controles', () => {
   it('accesos rápidos', () => {
     const props = setup();
     const nav = screen.getByRole('navigation', { name: 'Accesos rápidos' });
-    expect([...nav.querySelectorAll('a')].map((a) => a.textContent)).toEqual([
-      'Transcripción',
-      'Ajustes',
-      'Sincronización',
-      'Atajos',
-    ]);
+    // Transcripción y ajustes son botones de icono: su nombre va en aria-label.
+    expect(
+      [...nav.querySelectorAll('a')].map((a) => a.getAttribute('aria-label') ?? a.textContent),
+    ).toEqual(['Sincronización', 'Atajos', 'Transcripción', 'Ajustes']);
     fireEvent.click(screen.getByRole('link', { name: 'Sincronización' }));
     expect(props.onOpenLink).toHaveBeenCalledWith('sync');
     fireEvent.click(screen.getByRole('link', { name: 'Transcripción' }));

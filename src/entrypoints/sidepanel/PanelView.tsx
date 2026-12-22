@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'preact/hooks';
 import type { SpeechWord, TranscriptLine } from '@/lib/contracts';
-import { formatOffset, formatSpeed, languageName, t } from '@/lib/i18n';
+import { formatCount, formatOffset, formatSpeed, languageName, t } from '@/lib/i18n';
 import {
   type Settings,
   type SettingsPatch,
   USER_RANGES,
   type UserRange,
 } from '@/lib/settings/schema';
+import { Icon } from '@/lib/ui/components/Icon';
 import { Notice } from '@/lib/ui/components/Notice';
 import { StatusPill } from '@/lib/ui/components/StatusPill';
 import type { StatusView } from '@/lib/ui/status';
@@ -78,6 +79,11 @@ export function PanelView(props: PanelViewProps) {
       <header class="tp-header">
         <div class="tp-heading">
           <h1>{t('panel.title')}</h1>
+          {transcript.lines.length > 0 && (
+            <p class="tp-meta" data-testid="panel-meta">
+              {transcriptMeta(transcript)}
+            </p>
+          )}
           {props.title && <p class="tp-video-title">{props.title}</p>}
         </div>
         <StatusPill tone={status.pill.tone} label={status.pill.label} />
@@ -89,15 +95,6 @@ export function PanelView(props: PanelViewProps) {
           actionLabel={t('notice.captureFailed.action')}
           busy={props.busy}
           onAction={props.onEnableCc}
-        />
-      )}
-
-      {props.settings && (
-        <QuickControls
-          settings={props.settings}
-          paused={props.paused}
-          onUpdate={props.onUpdate}
-          onTogglePause={props.onTogglePause}
         />
       )}
 
@@ -145,8 +142,30 @@ export function PanelView(props: PanelViewProps) {
       {transcript.lines.length === 0 && status.notice?.tone === 'quiet' && (
         <p class="tp-empty">{status.notice.title}</p>
       )}
+
+      {props.settings && (
+        <QuickControls
+          settings={props.settings}
+          paused={props.paused}
+          onUpdate={props.onUpdate}
+          onTogglePause={props.onTogglePause}
+        />
+      )}
     </main>
   );
+}
+
+/** "142 frases · inglés → español" (sin traducción, solo el idioma original). */
+function transcriptMeta(transcript: TranscriptData): string {
+  const parts = [formatCount(transcript.lines.length)];
+  if (transcript.lang) {
+    parts.push(
+      transcript.translationLang
+        ? `${languageName(transcript.lang)} → ${languageName(transcript.translationLang)}`
+        : languageName(transcript.lang),
+    );
+  }
+  return parts.join(' · ');
 }
 
 interface QuickControlsProps {
@@ -159,7 +178,8 @@ interface QuickControlsProps {
 function QuickControls({ settings, paused, onUpdate, onTogglePause }: QuickControlsProps) {
   return (
     <section class="tp-controls" aria-label={t('panel.controls')}>
-      <button type="button" class="vr-btn vr-btn-soft vr-btn-sm" onClick={onTogglePause}>
+      <button type="button" class="vr-btn vr-btn-soft vr-btn-sm tp-pause" onClick={onTogglePause}>
+        <Icon name={paused ? 'play' : 'pause'} size={14} />
         {paused ? t('panel.resume') : t('panel.pause')}
       </button>
       <Stepper
@@ -207,24 +227,24 @@ function Stepper(props: StepperProps) {
       <span class="tp-stepper-label">{props.label}</span>
       <button
         type="button"
-        class="vr-icon-btn"
+        class="tp-flat"
         aria-label={props.lessLabel}
         disabled={value <= range.min}
         onClick={() => step(-1)}
       >
-        −
+        <Icon name="minus" size={16} />
       </button>
       <output class="tp-stepper-value" aria-live="polite">
         {props.format(value)}
       </output>
       <button
         type="button"
-        class="vr-icon-btn"
+        class="tp-flat"
         aria-label={props.moreLabel}
         disabled={value >= range.max}
         onClick={() => step(1)}
       >
-        +
+        <Icon name="plus" size={16} />
       </button>
     </div>
   );
@@ -245,6 +265,7 @@ function SearchBar({ query, count, position, onQuery, onMove }: SearchBarProps) 
     : t('panel.searchNone');
   return (
     <search class="tp-search">
+      <Icon name="search" size={18} class="tp-search-icon" />
       <label class="vr-visually-hidden" for="tp-search-input">
         {t('panel.search')}
       </label>
@@ -266,21 +287,21 @@ function SearchBar({ query, count, position, onQuery, onMove }: SearchBarProps) 
       </span>
       <button
         type="button"
-        class="vr-icon-btn"
+        class="tp-flat"
         aria-label={t('panel.searchPrev')}
         disabled={!count}
         onClick={() => onMove(-1)}
       >
-        ↑
+        <Icon name="arrowUp" size={16} />
       </button>
       <button
         type="button"
-        class="vr-icon-btn"
+        class="tp-flat"
         aria-label={t('panel.searchNext')}
         disabled={!count}
         onClick={() => onMove(1)}
       >
-        ↓
+        <Icon name="arrowDown" size={16} />
       </button>
     </search>
   );

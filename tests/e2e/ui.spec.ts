@@ -62,7 +62,7 @@ for (const scheme of ['light', 'dark'] as const) {
     await expect(popup.getByTestId('status-pill')).toHaveText('Apagado');
     expect(await axe(popup)).toEqual([]);
     await popup.getByRole('button', { name: 'Cambiar voz' }).click();
-    await expect(popup.getByRole('dialog', { name: 'Elegir voz' })).toBeVisible();
+    await expect(popup.getByRole('dialog', { name: 'Elige una voz' })).toBeVisible();
     expect(await axe(popup)).toEqual([]);
 
     // Página de opciones, las dos secciones.
@@ -149,7 +149,7 @@ test('el popup se maneja solo con teclado y el foco siempre se ve', async ({
   // Selector de voz: se abre con teclado, Esc lo cierra y el foco vuelve a "Cambiar voz".
   await popup.getByRole('button', { name: 'Cambiar voz' }).focus();
   await popup.keyboard.press('Enter');
-  await expect(popup.getByRole('dialog', { name: 'Elegir voz' })).toBeVisible();
+  await expect(popup.getByRole('dialog', { name: 'Elige una voz' })).toBeVisible();
   await popup.keyboard.press('Escape');
   await expect(popup.getByRole('dialog')).toBeHidden();
   await expect(popup.getByRole('button', { name: 'Cambiar voz' })).toBeFocused();
@@ -208,7 +208,7 @@ test('botón en la barra del reproductor, junto a CC: alterna la lectura', async
   const page = await openWatch(context);
   const button = page.locator('#video-reader-button');
   await expect(button).toHaveAttribute('aria-pressed', 'true');
-  await expect(button).toHaveAccessibleName('Desactivar lectura en voz alta');
+  await expect(button).toHaveAccessibleName('Detener lectura en voz alta');
   expect(
     await page.evaluate(
       () => document.getElementById('video-reader-button')?.nextElementSibling?.className,
@@ -217,9 +217,9 @@ test('botón en la barra del reproductor, junto a CC: alterna la lectura', async
 
   await button.click();
   await expect(button).toHaveAttribute('aria-pressed', 'false');
-  await expect(button).toHaveAccessibleName('Activar lectura en voz alta');
+  await expect(button).toHaveAccessibleName('Leer subtítulos en voz alta');
   await button.focus();
-  await expect(button.locator('.vr-tip')).toHaveText('Activar lectura en voz alta');
+  await expect(button.locator('.vr-tip')).toHaveText('Leer subtítulos en voz alta');
 
   const popup = await popupFor(context, extensionId, page);
   await expect(popup.getByRole('switch', { name: 'Leer en voz alta' })).not.toBeChecked();

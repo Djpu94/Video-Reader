@@ -3,13 +3,16 @@ body,
 #app {
   height: 100%;
 }
+body {
+  background: var(--vr-surface);
+}
 .tp {
   height: 100%;
   box-sizing: border-box;
-  padding: 12px 12px 0;
+  padding: 16px 16px 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 .tp-header {
   display: flex;
@@ -21,9 +24,11 @@ body,
   min-width: 0;
 }
 .tp h1 {
-  font-family: var(--vr-font-display);
-  font-size: 19px;
-  font-weight: 600;
+  font-size: 20px;
+}
+.tp-meta {
+  color: var(--vr-muted);
+  font-size: 12px;
 }
 .tp-video-title {
   color: var(--vr-muted);
@@ -36,17 +41,28 @@ body,
   color: var(--vr-muted);
 }
 
-/* Controles rápidos */
+/* Controles rápidos: fijos al pie */
 .tp-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 14px;
+  gap: 8px;
+  margin: auto -16px 0;
+  padding: 12px 16px;
+  border-top: 1px solid var(--vr-border);
+  background: var(--vr-surface);
+}
+.tp-pause {
+  border-radius: 999px;
 }
 .tp-stepper {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  min-height: 36px;
+  padding: 0 2px 0 12px;
+  border: 1px solid var(--vr-border-strong);
+  border-radius: 999px;
 }
 .tp-stepper-label {
   font-size: 12px;
@@ -54,59 +70,108 @@ body,
   margin-right: 2px;
 }
 .tp-stepper-value {
-  min-width: 52px;
+  min-width: 48px;
   text-align: center;
   font-variant-numeric: tabular-nums;
+  font-size: 13px;
   font-weight: 600;
+}
+
+/* Botones de icono planos (pasos y búsqueda) */
+.tp-flat {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: none;
+  color: var(--vr-text);
+  cursor: pointer;
+}
+.tp-search .tp-flat {
+  color: var(--vr-accent);
+}
+.tp-flat:hover {
+  background: var(--vr-surface-soft);
+}
+.tp-flat:disabled {
+  color: var(--vr-border-strong);
+  background: none;
+  cursor: default;
 }
 
 /* Búsqueda */
 .tp-search {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 4px 0 12px;
+  border: 1px solid var(--vr-control);
+  border-radius: var(--vr-radius-sm);
+  background: var(--vr-surface);
+}
+/* El foco del campo se dibuja en el contenedor (el mismo anillo de 3 px que el resto). */
+.tp-search:focus-within {
+  border-color: var(--vr-accent-fill);
+  outline: 3px solid var(--vr-focus);
+  outline-offset: 2px;
+}
+.tp-search-icon {
+  color: var(--vr-muted);
+  margin-right: 6px;
 }
 .tp-search-input {
   flex: 1;
   min-width: 0;
   font: inherit;
-  padding: 6px 10px;
-  border: 1px solid var(--vr-border-strong);
-  border-radius: var(--vr-radius-sm);
-  background: var(--vr-surface);
+  padding: 8px 0;
+  border: none;
+  background: none;
   color: var(--vr-text);
+}
+.tp-search-input:focus-visible {
+  outline: none;
 }
 .tp-search-count {
   font-size: 12px;
   color: var(--vr-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  margin-right: 4px;
 }
 
-/* Original / traducción */
+/* Original / traducción: control segmentado */
 .tp-view {
   display: flex;
+  gap: 4px;
   margin: 0;
-  padding: 0;
+  padding: 4px;
   min-width: 0;
-  border: 1px solid var(--vr-border-strong);
+  border: none;
   border-radius: var(--vr-radius-sm);
-  overflow: hidden;
+  background: var(--vr-surface-soft);
 }
 .tp-view-btn {
   flex: 1;
   font: inherit;
   font-size: 13px;
-  padding: 6px 8px;
+  font-weight: 600;
+  min-height: 36px;
+  padding: 0 8px;
   border: 0;
-  background: var(--vr-surface);
-  color: var(--vr-text);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--vr-muted);
   cursor: pointer;
 }
 .tp-view-btn[aria-pressed="true"] {
-  background: var(--vr-accent-fill);
-  color: var(--vr-on-accent);
-  font-weight: 600;
+  background: var(--vr-surface);
+  color: var(--vr-accent);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }
 
 /* Lista */
@@ -114,7 +179,7 @@ body,
   position: relative;
   flex: 1;
   min-height: 0;
-  margin: 0 -12px;
+  margin: 0 -16px;
 }
 .tp-scroller {
   height: 100%;
@@ -124,14 +189,14 @@ body,
 .tp-list {
   list-style: none;
   margin: 0;
-  padding: 0 8px;
+  padding: 0 8px 64px;
 }
 .tp-line-btn {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   box-sizing: border-box;
-  padding: 8px;
+  padding: 10px 12px;
   border: 0;
   border-radius: var(--vr-radius-sm);
   background: transparent;
@@ -149,34 +214,40 @@ body,
 }
 .tp-time {
   flex: none;
-  min-width: 38px;
+  min-width: 40px;
   color: var(--vr-muted);
   font-size: 12px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   padding-top: 2px;
+}
+.tp-line[data-current="true"] .tp-time {
+  color: var(--vr-accent);
 }
 .tp-text[data-pending="true"] {
   color: var(--vr-muted);
   font-style: italic;
 }
 .tp-match {
-  background: var(--vr-chip-bg);
-  color: var(--vr-chip-text);
+  background: var(--vr-warn-bg);
+  color: var(--vr-text);
   border-radius: 3px;
 }
 .tp-match-active {
-  outline: 2px solid var(--vr-chip-text);
+  outline: 2px solid var(--vr-warn-dot);
 }
+/* Palabra que suena: subrayado teal sobre el fondo de la frase. */
 .tp-word {
-  background: var(--vr-accent-fill);
-  color: var(--vr-on-accent);
+  background: var(--vr-surface);
+  color: var(--vr-accent);
+  box-shadow: inset 0 -2px 0 var(--vr-accent-fill);
   border-radius: 3px;
 }
 .tp-back {
   position: absolute;
-  left: 50%;
+  left: 16px;
+  right: 16px;
   bottom: 12px;
-  transform: translateX(-50%);
   box-shadow: var(--vr-shadow);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -185,7 +256,7 @@ body,
   }
 }
 
-/* Archivos (prompt 9) */
+/* Archivos */
 .tp-files {
   border-top: 1px solid var(--vr-border);
   border-bottom: 1px solid var(--vr-border);
@@ -194,7 +265,10 @@ body,
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 4px 0 14px;
+  padding: 4px 0 16px;
+}
+.tp-files-body[hidden] {
+  display: none;
 }
 .tp-files-body > .vr-btn {
   align-self: flex-start;
@@ -202,13 +276,13 @@ body,
 .tp-files-row {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 10px;
+  gap: 12px;
 }
 .tp-files-load {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding-top: 10px;
+  padding-top: 12px;
   border-top: 1px dashed var(--vr-border);
 }
 .tp-files-label {

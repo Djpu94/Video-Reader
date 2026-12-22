@@ -3,18 +3,16 @@
  * `{nombre}` se sustituye por el parámetro del mismo nombre.
  */
 export const es = {
-  'app.name': 'Video Reader',
+  'app.name': 'Vozía',
   // Ficha del manifest (chrome.i18n: __MSG_manifest_name__)
-  'manifest.name': 'Lee YouTube',
+  'manifest.name': 'Vozía',
   'manifest.description':
-    'Lee en voz alta los subtítulos de YouTube al ritmo del vídeo. Sin conexión y sin telemetría.',
+    'Lee en voz alta los subtítulos de YouTube al ritmo del vídeo y en tu idioma. Todo en tu equipo, sin telemetría.',
 
   // Interruptor principal
   'main.label': 'Leer en voz alta',
   'main.on': 'Te leo los subtítulos al ritmo del vídeo',
   'main.off': 'Apagado · el vídeo suena como siempre',
-  'switch.yes': 'Sí',
-  'switch.no': 'No',
 
   // Pastilla de estado
   'status.noVideo': 'Sin vídeo',
@@ -22,7 +20,7 @@ export const es = {
   'status.loading': 'Buscando subtítulos…',
   'status.noSubtitles': 'Sin subtítulos',
   'status.captureFailed': 'Sin acceso a subtítulos',
-  'status.reading': 'Leyendo ahora…',
+  'status.reading': 'Leyendo',
   'status.paused': 'En pausa',
   'status.ad': 'Anuncio',
   'status.ready': 'Listo',
@@ -30,14 +28,17 @@ export const es = {
   // Avisos
   'notice.noVideo.title': 'Abre un vídeo de YouTube',
   'notice.noVideo.body': 'Cuando haya un vídeo en esta pestaña podré leer sus subtítulos.',
-  'notice.noSubtitles.title': 'Este vídeo no tiene subtítulos',
-  'notice.noSubtitles.body': 'No hay nada que leer aquí. Prueba con otro vídeo.',
-  'notice.captureFailed.title': 'No pude obtener los subtítulos',
-  'notice.captureFailed.body': 'Suele arreglarse encendiendo los subtítulos (CC) del vídeo.',
+  'notice.noSubtitles.title': 'Este vídeo no trae subtítulos',
+  'notice.noSubtitles.body':
+    'No hiciste nada mal. Si tienes un archivo de subtítulos, cárgalo desde la transcripción y lo leo igual.',
+  'notice.captureFailed.title': 'No pude tomar los subtítulos',
+  'notice.captureFailed.body':
+    'Casi siempre se arregla activando el botón CC del reproductor. Puedo hacerlo por ti.',
   'notice.captureFailed.action': 'Activar CC por mí',
   'notice.captureFailed.working': 'Activando…',
   'notice.ad.title': 'Anuncio en curso',
-  'notice.ad.body': 'Me callo durante el anuncio y sigo leyendo después.',
+  'notice.ad.body':
+    'Pausé la voz para no hablar encima. Retomo justo donde íbamos cuando vuelva tu vídeo.',
   'notice.ready': 'Subtítulos listos · {count}',
   'notice.loading': 'Buscando los subtítulos del vídeo…',
   'count.phrases.one': '1 frase',
@@ -54,17 +55,18 @@ export const es = {
   'voice.favorite': 'Favorita',
   'voice.markFavorite': 'Marcar {name} como favorita',
   'voice.unmarkFavorite': 'Quitar {name} de favoritas',
-  'voice.listen': 'Oír',
   'voice.listenLabel': 'Oír una muestra de {name}',
   'voice.detail': '{lang} · del sistema · sin conexión',
   'voice.auto': 'automática',
   'voice.none': 'No hay voces instaladas para {lang}.',
   'voice.noneHint': 'Puedes añadir voces en la configuración de voz de tu sistema.',
   'voice.loading': 'Cargando voces…',
-  'voice.picker.title': 'Elegir voz',
+  'voice.picker.title': 'Elige una voz',
+  'voice.picker.subtitle': 'Escúchalas antes de decidir.',
   'voice.picker.language': 'Idioma',
   'voice.picker.list': 'Voces disponibles para {lang}',
   'voice.picker.close': 'Cerrar',
+  'voice.picker.note': 'Las voces Natural se descargan una vez y funcionan sin conexión.',
   'voice.chosen': 'Voz elegida',
   'voice.choose': 'Usar {name}',
   'voice.sampleError': 'No se pudo reproducir la muestra.',
@@ -85,8 +87,8 @@ export const es = {
   'panel.title': 'Transcripción',
   'panel.listLabel': 'Frases del vídeo',
   'panel.controls': 'Controles rápidos',
-  'panel.pause': 'Pausar',
-  'panel.resume': 'Reanudar',
+  'panel.pause': 'Pausar voz',
+  'panel.resume': 'Reanudar voz',
   'panel.speed': 'Velocidad',
   'panel.slower': 'Más lento',
   'panel.faster': 'Más rápido',
@@ -101,7 +103,7 @@ export const es = {
   'panel.searchNext': 'Resultado siguiente',
   'panel.view': 'Texto que se muestra',
   'panel.viewOriginal': 'Original ({lang})',
-  'panel.viewTranslated': 'Traducción ({lang})',
+  'panel.viewTranslated': 'Traducida ({lang})',
   'panel.pendingTranslation': 'traducción en camino',
   'panel.backToCurrent': 'Volver a la frase actual',
   'neural.fallback.missing': 'La voz natural {name} no está descargada: uso la voz del sistema.',
@@ -132,13 +134,13 @@ export const es = {
   'links.shortcuts': 'Atajos',
 
   // Página de opciones
-  'options.title': 'Ajustes',
+  'options.title': 'Opciones',
   'options.nav': 'Secciones de ajustes',
   'options.voice': 'Voz y lectura',
   'options.voice.intro': 'Qué voz te lee los subtítulos y cómo suena.',
   'options.sync': 'Sincronización',
   'options.sync.intro': 'Cómo encaja la voz con el vídeo.',
-  'options.saved': 'Guardado',
+  'options.saved': 'Guardado automáticamente',
   'options.saving': 'Guardando…',
   'options.saveError': 'No se pudo guardar. Inténtalo otra vez.',
   'options.voices': 'Voces',
@@ -172,8 +174,8 @@ export const es = {
   'announce.playing': 'Vídeo en marcha',
 
   // Botón del reproductor
-  'player.turnOn': 'Activar lectura en voz alta',
-  'player.turnOff': 'Desactivar lectura en voz alta',
+  'player.turnOn': 'Leer subtítulos en voz alta',
+  'player.turnOff': 'Detener lectura en voz alta',
   'player.ccOnlyHint': 'Activa los subtítulos (CC) para oír la lectura',
 
   // Traducción (prompt 5)
@@ -295,7 +297,7 @@ export const es = {
   'data.imported': 'Ajustes importados',
   'data.import.error': 'No se importó nada: {reason}',
   'data.import.notJson': 'el archivo no es JSON válido.',
-  'data.import.notOurs': 'no es un archivo de ajustes de Lee YouTube.',
+  'data.import.notOurs': 'no es un archivo de ajustes de Vozía.',
   'data.import.newer': 'es de una versión más nueva de la extensión.',
   'data.import.invalid': 'el valor de «{field}» no es válido.',
   'data.import.tooBig': 'el archivo es demasiado grande.',
@@ -326,26 +328,24 @@ export const es = {
   'privacy.perm.models':
     'Descargas de modelos (bergamot.s3.amazonaws.com, huggingface.co, cdn.jsdelivr.net): solo los paquetes de traducción y las voces naturales que elijas.',
   'privacy.policy': 'Política de privacidad completa',
-  'onboarding.title': 'Te damos la bienvenida a Lee YouTube',
+  'onboarding.title': 'Te damos la bienvenida a Vozía',
   'onboarding.steps': 'Pasos',
   'onboarding.step': 'Paso {current} de {total}',
   'onboarding.skip': 'Saltar',
+  'onboarding.start': 'Empezar',
   'onboarding.back': 'Atrás',
-  'onboarding.next': 'Siguiente',
-  'onboarding.finish': 'Terminar',
-  'onboarding.what.title': 'Qué hace',
+  'onboarding.next': 'Me gusta así',
+  'onboarding.finish': 'Lo haré después',
+  'onboarding.what.title': '¿Qué hace Vozía?',
   'onboarding.what.body':
-    'Lee en voz alta los subtítulos de los vídeos de YouTube, al ritmo del vídeo. Puede traducirlos antes de leerlos, y todo pasa en tu equipo.',
-  'onboarding.what.point1':
-    'Pulsa el botón de la extensión o el del reproductor para encender o apagar la lectura.',
-  'onboarding.what.point2':
-    'Abre la transcripción en el panel lateral para buscar y saltar a cualquier frase.',
+    'Lee en voz alta los subtítulos de tus vídeos, al ritmo de la imagen y en tu idioma. Todo ocurre en tu equipo: sin cuentas y sin enviar nada.',
   'onboarding.voice.title': 'Elige voz y velocidad',
-  'onboarding.voice.body': 'Puedes cambiarlas cuando quieras desde el botón de la extensión.',
+  'onboarding.voice.body': 'Puedes cambiarlas cuando quieras desde el botón de Vozía.',
   'onboarding.voice.label': 'Voz en {lang}',
-  'onboarding.voice.auto': 'Automática (la del sistema)',
-  'onboarding.try.title': 'Probar ahora',
-  'onboarding.try.body': 'Escucha cómo suena y abre un vídeo con subtítulos para empezar.',
-  'onboarding.try.listen': 'Escuchar una muestra',
-  'onboarding.try.open': 'Abrir YouTube',
+  'onboarding.voice.auto': 'Voz del sistema',
+  'onboarding.voice.autoDetail': 'Ya instalada',
+  'onboarding.try.title': '¡Todo listo!',
+  'onboarding.try.body':
+    'Abre cualquier vídeo con subtítulos y pulsa el botón de Vozía junto a CC, o usa',
+  'onboarding.try.open': 'Probar ahora',
 } as const;

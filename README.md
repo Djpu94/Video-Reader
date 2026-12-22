@@ -1,6 +1,6 @@
-# Lee YouTube
+# Vozía
 
-Extensión de Chrome (MV3) que lee en voz alta los subtítulos de YouTube.
+Extensión de Chrome (MV3) que lee en voz alta los subtítulos de YouTube (antes «Lee YouTube»).
 WXT + TypeScript estricto + Preact · Zod · Biome · Vitest · Playwright.
 
 ## Comandos
@@ -453,3 +453,37 @@ Qué se lee y cómo, por persona y por canal. Opciones → **Texto que se lee** 
     volver a cargar un SRT y la importación inválida, con axe en cada pantalla.
   - Los E2E arrancan Chromium en español (`--lang=es-ES`) y cierran la bienvenida salvo en su
     propio test.
+
+## Rediseño Vozía (prompt 10)
+
+Nueva identidad y sistema visual a partir de las láminas «Vozía · Sistema de diseño y layout».
+
+- **Marca:** nombre **Vozía** en la interfaz y en el manifest (es/en); isotipo teal con bocadillo
+  y ondas (`scripts/icon.svg` → `node scripts/icons.mjs`; a 16/32 px el trazo engorda a 2,2).
+  Los prefijos de consola (`[Lee YouTube …]`) y el formato de copia `lee-youtube/settings` se
+  mantienen para no romper trazas ni copias ya exportadas.
+- **Tokens** (`src/lib/ui/tokens.css`): primario teal #0E7C7B (#3DB5B3 en oscuro para mantener AA),
+  coral para favoritas, estados ok/aviso/error con pares de contraste, rejilla de 8 px, radios
+  10/14/18, foco de 3 px. **Inter** variable empaquetada (latin + latin-ext, 133 KB, SIL OFL).
+- **Popup:** cabecera con isotipo y pastilla, tarjeta principal teal al encender, estados vacíos
+  centrados con icono (sin vídeo, sin subtítulos, error de captura con «Activar CC por mí»,
+  anuncio), pista y traducción arriba, voz con botón ▶ de icono, «Más opciones» con +/−, pie con
+  Sincronización/Atajos y botones de icono para Transcripción y Ajustes.
+- **Botón del reproductor:** cuadrado redondeado con el glifo de Vozía; relleno teal al leer,
+  anillo teal con foco, tooltip claro con la acción («Leer subtítulos en voz alta» / «Detener
+  lectura en voz alta») y punto ámbar cuando «Leer solo con CC» está activo y CC apagado.
+- **Selector de voces:** «Elige una voz · Escúchalas antes de decidir», filas con radio, ▶ y
+  estrella; nota de voces Natural sin conexión.
+- **Opciones:** barra lateral con isotipo y «Opciones», título de sección grande, «Guardado
+  automáticamente» como pastilla, barras en columnas e interruptores como fichas.
+- **Panel:** «Transcripción» + «N frases · idioma → idioma», búsqueda con icono y contador,
+  control segmentado Original/Traducida, frase actual con barra teal, palabra que suena subrayada,
+  controles al pie (Pausar voz, velocidad, desfase) y «Volver a la frase actual» a todo el ancho.
+- **Bienvenida:** una tarjeta por paso con progreso en guiones: «¿Qué hace Vozía?» → «Elige voz y
+  velocidad» (tarjetas de voz con muestra) → «¡Todo listo!» (reproductor con el botón, atajo en
+  teclas) con «Probar ahora» y «Lo haré después».
+- **Arreglo:** la fuente y el tamaño base se fijan en `body`; antes la hoja por defecto de Chrome
+  para extensiones dejaba las páginas en Segoe UI a 10,5 px.
+- **Fuera de este cambio:** la «Prueba Premium» de las láminas (popup, opciones y bienvenida) no se
+  muestra: necesita licencias y pago reales (skill `paddle-licensing`) y un botón sin función
+  sería engañoso. Tampoco se añadió la búsqueda del selector de voces ni el «Usar a…» diferido.

@@ -32,41 +32,51 @@ describe('Bienvenida', () => {
     const props = onboarding('what');
     const steps = screen.getAllByRole('listitem').filter((li) => li.closest('nav'));
     expect(steps.map((li) => li.textContent)).toEqual([
-      '1Qué hace',
-      '2Elige voz y velocidad',
-      '3Probar ahora',
+      'Paso 1 de 3: ¿Qué hace Vozía?',
+      'Paso 2 de 3: Elige voz y velocidad',
+      'Paso 3 de 3: ¡Todo listo!',
     ]);
     expect(steps[0]?.getAttribute('aria-current')).toBe('step');
-    expect(screen.getByText('Paso 1 de 3')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: '¿Qué hace Vozía?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Empezar' }));
+    expect(props.onStep).toHaveBeenCalledWith('voice');
     fireEvent.click(screen.getByRole('button', { name: 'Saltar' }));
     expect(props.onFinish).toHaveBeenCalled();
   });
 
-  it('siguiente y atrás cambian de paso', () => {
+  it('"Me gusta así" avanza y "Atrás" vuelve', () => {
     const props = onboarding('voice');
-    fireEvent.click(screen.getByRole('button', { name: 'Siguiente' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Me gusta así' }));
     expect(props.onStep).toHaveBeenCalledWith('try');
     fireEvent.click(screen.getByRole('button', { name: 'Atrás' }));
     expect(props.onStep).toHaveBeenCalledWith('what');
   });
 
-  it('paso 2: elegir voz y velocidad guarda los ajustes', () => {
+  it('paso 2: elegir voz (tarjetas con muestra) y velocidad guarda los ajustes', () => {
     const voice = VOICES.find((v) => v.lang.startsWith('es') && v.installed);
     const props = onboarding('voice');
-    const select = screen.getByLabelText('Voz en español');
-    fireEvent.change(select, { target: { value: voice?.id } });
+    expect(screen.getByRole('group', { name: 'Voz en español' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: new RegExp(voice?.name ?? '-') }));
     expect(props.onUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ voiceByLang: expect.objectContaining({ es: voice?.id }) }),
     );
+    fireEvent.click(screen.getByRole('button', { name: `Oír una muestra de ${voice?.name}` }));
+    expect(props.onSample).toHaveBeenCalledWith(voice?.id);
+    fireEvent.click(screen.getByRole('button', { name: 'Oír una muestra de Voz del sistema' }));
+    expect(props.onSample).toHaveBeenLastCalledWith(undefined);
     expect(screen.getByRole('slider', { name: 'Velocidad' })).toBeTruthy();
   });
 
-  it('paso 3: probar ahora (muestra y abrir YouTube) y terminar', () => {
+  it('paso 3: probar ahora abre YouTube; "Lo haré después" termina', () => {
     const props = onboarding('try');
-    fireEvent.click(screen.getByRole('button', { name: 'Escuchar una muestra' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Abrir YouTube' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Terminar' }));
-    expect(props.onSample).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Saltar' })).toBeNull();
+    expect(screen.getAllByText(/^(Alt|Shift|L)$/).map((kbd) => kbd.tagName)).toEqual([
+      'KBD',
+      'KBD',
+      'KBD',
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Probar ahora' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Lo haré después' }));
     expect(props.onOpenYouTube).toHaveBeenCalled();
     expect(props.onFinish).toHaveBeenCalled();
   });

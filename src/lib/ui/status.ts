@@ -1,5 +1,6 @@
 import type { PlaybackState, SubtitlesState } from '../contracts';
 import { formatCount, languageName, type MessageKey, t } from '../i18n';
+import type { IconName } from './components/Icon';
 
 /*
  * Qué ve la persona según el interruptor, `subtitles:state` y `playback:state`.
@@ -24,6 +25,8 @@ export type NoticeTone = 'quiet' | 'info' | 'error';
 
 export interface Notice {
   tone: NoticeTone;
+  /** Icono del estado vacío (los avisos discretos no llevan). */
+  icon?: IconName;
   title: string;
   body?: string;
   action?: 'enable-cc';
@@ -81,22 +84,29 @@ function subtitlesKind({ subtitles, playback }: StatusInput): StatusKind {
 function noticeFor(kind: StatusKind, input: StatusInput): Notice | undefined {
   switch (kind) {
     case 'no-video':
-      return { tone: 'info', title: t('notice.noVideo.title'), body: t('notice.noVideo.body') };
+      return {
+        tone: 'info',
+        icon: 'subtitles',
+        title: t('notice.noVideo.title'),
+        body: t('notice.noVideo.body'),
+      };
     case 'no-subtitles':
       return {
         tone: 'info',
+        icon: 'noSubtitles',
         title: t('notice.noSubtitles.title'),
         body: t('notice.noSubtitles.body'),
       };
     case 'capture-failed':
       return {
         tone: 'error',
+        icon: 'warning',
         title: t('notice.captureFailed.title'),
         body: t('notice.captureFailed.body'),
         action: 'enable-cc',
       };
     case 'ad':
-      return { tone: 'info', title: t('notice.ad.title'), body: t('notice.ad.body') };
+      return { tone: 'info', icon: 'ad', title: t('notice.ad.title'), body: t('notice.ad.body') };
     case 'loading':
       return { tone: 'quiet', title: t('notice.loading') };
     case 'paused':

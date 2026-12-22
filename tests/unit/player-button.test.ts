@@ -27,18 +27,34 @@ describe('PlayerButton', () => {
     expect(el?.nextElementSibling?.className).toBe('ytp-subtitles-button');
   });
 
-  it('nombre, estado y forma distintos encendido y apagado; el tooltip dice la acción', () => {
+  it('nombre y estado distintos encendido y apagado; el tooltip dice la acción', () => {
     player();
     button = new PlayerButton(document, { onToggle: () => {} });
     const el = button.element;
-    expect(el.getAttribute('aria-label')).toBe('Activar lectura en voz alta');
+    expect(el.getAttribute('aria-label')).toBe('Leer subtítulos en voz alta');
     expect(el.getAttribute('aria-pressed')).toBe('false');
-    const offIcon = el.querySelector('svg')?.innerHTML;
+    expect(el.dataset.state).toBe('off');
     button.setEnabled(true);
-    expect(el.getAttribute('aria-label')).toBe('Desactivar lectura en voz alta');
+    expect(el.getAttribute('aria-label')).toBe('Detener lectura en voz alta');
     expect(el.getAttribute('aria-pressed')).toBe('true');
-    expect(el.querySelector('.vr-tip')?.textContent).toBe('Desactivar lectura en voz alta');
-    expect(el.querySelector('svg')?.innerHTML).not.toBe(offIcon);
+    expect(el.dataset.state).toBe('on');
+    expect(el.querySelector('.vr-tip')?.textContent).toBe('Detener lectura en voz alta');
+    expect(el.querySelector('.vr-face svg')).toBeTruthy();
+  });
+
+  it('sin CC (solo con subtítulos activados): punto ámbar y la explicación como descripción', () => {
+    player();
+    button = new PlayerButton(document, { onToggle: () => {} });
+    const el = button.element;
+    expect(el.dataset.needsCc).toBe('false');
+    button.setNeedsCc(true);
+    expect(button.needsCc).toBe(true);
+    expect(el.dataset.needsCc).toBe('true');
+    expect(el.getAttribute('aria-description')).toBe(
+      'Activa los subtítulos (CC) para oír la lectura',
+    );
+    button.setNeedsCc(false);
+    expect(el.hasAttribute('aria-description')).toBe(false);
   });
 
   it('el clic avisa a onToggle', () => {

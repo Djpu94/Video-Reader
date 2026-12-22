@@ -11,7 +11,17 @@ import {
   UI_LOCALE,
 } from '@/lib/i18n';
 import { type Settings, type SettingsPatch, USER_RANGES } from '@/lib/settings/schema';
-import { Chip, Notice, Select, Slider, StatusPill, Switch } from '@/lib/ui/components';
+import {
+  Chip,
+  Icon,
+  type IconName,
+  Isotype,
+  Notice,
+  Select,
+  Slider,
+  StatusPill,
+  Switch,
+} from '@/lib/ui/components';
 import { deriveStatus } from '@/lib/ui/status';
 import { sliderHandlers, type UpdateOptions } from '@/lib/ui/use-settings';
 import { effectiveVoice, favoriteVoiceId } from '@/lib/ui/voice/model';
@@ -57,11 +67,11 @@ export interface PopupViewProps {
   onForgetProfile?: () => void;
 }
 
-const LINK_ORDER: readonly [QuickLink, MessageKey][] = [
-  ['transcript', 'links.transcript'],
-  ['voice', 'links.settings'],
-  ['sync', 'links.sync'],
-  ['shortcuts', 'links.shortcuts'],
+const LINK_ORDER: readonly [QuickLink, MessageKey, IconName | null][] = [
+  ['sync', 'links.sync', null],
+  ['shortcuts', 'links.shortcuts', null],
+  ['transcript', 'links.transcript', 'transcript'],
+  ['voice', 'links.settings', 'settings'],
 ];
 
 /** En el popup el desfase es un ajuste rápido: rango más corto que en opciones. */
@@ -118,6 +128,15 @@ export function PopupView(props: PopupViewProps) {
 
       {settings && (
         <>
+          {hasSubtitles && (
+            <TrackChoice subtitles={tab.subtitles} onSelectTrack={props.onSelectTrack} />
+          )}
+          {props.translate && (
+            <section class="popup-section" aria-labelledby="translate-title">
+              <h2 id="translate-title">{t('translate.section')}</h2>
+              {props.translate}
+            </section>
+          )}
           <VoiceSummary {...props} settings={settings} lang={lang} />
           <section class="popup-section">
             <Slider
@@ -129,15 +148,6 @@ export function PopupView(props: PopupViewProps) {
               {...sliderHandlers('speed', props.onUpdate)}
             />
           </section>
-          {hasSubtitles && (
-            <TrackChoice subtitles={tab.subtitles} onSelectTrack={props.onSelectTrack} />
-          )}
-          {props.translate && (
-            <section class="popup-section" aria-labelledby="translate-title">
-              <h2 id="translate-title">{t('translate.section')}</h2>
-              {props.translate}
-            </section>
-          )}
           <MoreSettings settings={settings} onUpdate={props.onUpdate} />
         </>
       )}
@@ -150,14 +160,7 @@ export function PopupView(props: PopupViewProps) {
 function Brand() {
   return (
     <div class="popup-brand">
-      <span class="popup-logo" aria-hidden="true">
-        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M4 9v6h4l5 4V5L8 9H4zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"
-          />
-        </svg>
-      </span>
+      <Isotype size={28} />
       <h1>{t('app.name')}</h1>
     </div>
   );
@@ -344,21 +347,35 @@ function MoreSettings({ settings, onUpdate }: { settings: Settings; onUpdate: On
   );
 }
 
+/** Pie: atajos de texto a la izquierda; transcripción y ajustes como botones de icono. */
 function QuickLinks(props: Pick<PopupViewProps, 'links' | 'onOpenLink'>) {
+  const textLinks = LINK_ORDER.filter(([, , icon]) => !icon);
+  const iconLinks = LINK_ORDER.filter(([, , icon]) => icon);
+  const linkProps = (link: QuickLink) => ({
+    target: '_blank',
+    rel: 'noreferrer',
+    onClick: (e: MouseEvent) => {
+      e.preventDefault();
+      props.onOpenLink(link);
+    },
+  });
   return (
     <nav class="popup-links" aria-label={t('links.title')}>
-      {LINK_ORDER.map(([link, label]) => (
+      {textLinks.map(([link, label]) => (
+        <a key={link} href={props.links[link]} {...linkProps(link)}>
+          {t(label)}
+        </a>
+      ))}
+      {iconLinks.map(([link, label, icon]) => (
         <a
           key={link}
           href={props.links[link]}
-          target="_blank"
-          rel="noreferrer"
-          onClick={(e) => {
-            e.preventDefault();
-            props.onOpenLink(link);
-          }}
+          class="vr-icon-btn popup-link-icon"
+          aria-label={t(label)}
+          title={t(label)}
+          {...linkProps(link)}
         >
-          {t(label)}
+          {icon && <Icon name={icon} size={20} />}
         </a>
       ))}
     </nav>

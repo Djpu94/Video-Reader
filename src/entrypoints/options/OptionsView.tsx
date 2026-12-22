@@ -1,6 +1,7 @@
 import type { Voice } from '@/lib/contracts';
 import { type MessageKey, t } from '@/lib/i18n';
 import type { Settings, SettingsPatch } from '@/lib/settings/schema';
+import { Icon, Isotype } from '@/lib/ui/components';
 import type { SaveState, UpdateOptions } from '@/lib/ui/use-settings';
 import type { NeuralVoiceControls } from '@/lib/ui/voice/use-neural-voices';
 import { ChannelsSection } from './ChannelsSection';
@@ -62,7 +63,10 @@ export function OptionsView(props: OptionsViewProps) {
   return (
     <div class="opt-layout">
       <aside class="opt-side">
-        <p class="opt-brand">{t('app.name')}</p>
+        <div class="opt-brand">
+          <Isotype size={32} />
+          <h1>{t('options.title')}</h1>
+        </div>
         <nav aria-label={t('options.nav')}>
           <ul>
             {SECTIONS.map(([id, label]) => (
@@ -77,7 +81,6 @@ export function OptionsView(props: OptionsViewProps) {
       </aside>
       <main class="opt-main">
         <header class="opt-header">
-          <h1>{t('options.title')}</h1>
           <SaveIndicator state={props.saveState} />
         </header>
         {props.settings && <ActiveSection {...props} settings={props.settings} />}
@@ -132,7 +135,7 @@ function SaveIndicator({ state }: { state: SaveState }) {
   const label = SAVE_LABELS[state];
   return (
     <p class={`opt-save opt-save-${state}`} role="status" data-testid="save-state">
-      {state === 'saved' && <span aria-hidden="true">✓ </span>}
+      {state === 'saved' && <Icon name="check" size={14} />}
       {label ? t(label) : ''}
     </p>
   );

@@ -1,10 +1,11 @@
 .popup {
   width: 360px;
   box-sizing: border-box;
-  padding: 14px 16px 12px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
+  background: var(--vr-surface);
 }
 .popup-header {
   display: flex;
@@ -15,31 +16,23 @@
 .popup-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-.popup-logo {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  display: grid;
-  place-items: center;
-  background: var(--vr-accent-fill);
-  color: var(--vr-on-accent);
+  gap: 10px;
 }
 .popup h1 {
-  font-family: var(--vr-font-display);
-  font-size: 19px;
-  font-weight: 600;
+  font-size: 18px;
+  font-weight: 700;
 }
 .popup h2 {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vr-muted);
 }
 .popup-main {
-  padding: 14px;
+  padding: 16px;
+  background: var(--vr-surface-soft);
+  border-color: var(--vr-border);
 }
 .popup-main.is-on {
   background: var(--vr-accent-soft);
@@ -47,15 +40,15 @@
 }
 .popup-now {
   display: flex;
-  gap: 10px;
+  gap: 12px;
   align-items: flex-start;
-  padding: 10px;
+  padding: 12px;
 }
 .popup-thumb {
   flex: none;
   width: 96px;
   height: 54px;
-  border-radius: 6px;
+  border-radius: 8px;
   object-fit: cover;
   background: var(--vr-surface-soft);
 }
@@ -67,8 +60,8 @@
 }
 .popup-eyebrow {
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-weight: 600;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--vr-muted);
 }
@@ -80,8 +73,6 @@
   overflow: hidden;
 }
 .popup-now-phrase {
-  font-family: var(--vr-font-display);
-  font-style: italic;
   font-size: 13px;
   color: var(--vr-text);
   display: -webkit-box;
@@ -106,7 +97,7 @@
 .popup-more-body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
   padding: 4px 0 8px;
 }
 .popup-more-body[hidden] {
@@ -114,18 +105,36 @@
 }
 .popup-links {
   display: flex;
-  justify-content: space-between;
-  gap: 8px;
+  align-items: center;
+  gap: 4px;
   border-top: 1px solid var(--vr-border);
-  padding-top: 10px;
+  margin: 0 -16px -16px;
+  padding: 10px 12px 10px 16px;
+  background: var(--vr-surface-soft);
 }
-.popup-links a {
-  font-weight: 600;
-  padding: 4px 6px;
+.popup-links a:not(.popup-link-icon) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 4px;
   border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--vr-muted);
+  text-decoration: none;
+}
+.popup-links a:not(.popup-link-icon):hover {
+  color: var(--vr-accent);
+  text-decoration: underline;
+}
+.popup-link-icon {
+  color: var(--vr-accent);
+}
+.popup-link-icon:first-of-type {
+  margin-left: auto;
 }
 
-/* Perfil del canal (prompt 8) */
+/* Perfil del canal */
 .popup-profile {
   display: flex;
   align-items: center;
@@ -133,7 +142,6 @@
   gap: 8px;
 }
 .popup-profile-offer {
-  display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;

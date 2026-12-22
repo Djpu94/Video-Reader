@@ -7,7 +7,7 @@ del manifest (`_locales/*/messages.json`, generados desde `src/lib/i18n/es.ts` y
 
 | Campo                  | Valor                                                         |
 | ---------------------- | ------------------------------------------------------------- |
-| Nombre                 | Lee YouTube                                                   |
+| Nombre                 | Vozía                                                         |
 | Categoría              | Accesibilidad                                                 |
 | Idioma principal       | Español (con ficha en inglés)                                 |
 | Política de privacidad | <https://github.com/Djpu94/Video-Reader/blob/main/PRIVACY.md> |
@@ -17,12 +17,12 @@ del manifest (`_locales/*/messages.json`, generados desde `src/lib/i18n/es.ts` y
 
 ## Descripción corta (máx. 132 caracteres)
 
-- **es:** Lee en voz alta los subtítulos de YouTube al ritmo del vídeo. Sin conexión y sin telemetría.
-- **en:** Reads YouTube subtitles aloud in time with the video. Works offline, with zero telemetry.
+- **es:** Lee en voz alta los subtítulos de YouTube al ritmo del vídeo y en tu idioma. Todo en tu equipo, sin telemetría.
+- **en:** Reads YouTube subtitles aloud in time with the video, in your language. All on your device, zero telemetry.
 
 ## Descripción larga · es
 
-Lee YouTube convierte los subtítulos de cualquier vídeo de YouTube en una voz que te los lee al
+Vozía convierte los subtítulos de cualquier vídeo de YouTube en una voz que te los lee al
 ritmo del vídeo. Ideal si te cuesta leer subtítulos, ves vídeos en otro idioma o quieres
 escuchar mientras haces otra cosa.
 
@@ -42,7 +42,7 @@ Cero telemetría: sin cuentas, sin analítica, sin servidor propio. Todo pasa en
 
 ## Long description · en
 
-Lee YouTube turns the subtitles of any YouTube video into a voice that reads them to you in
+Vozía turns the subtitles of any YouTube video into a voice that reads them to you in
 time with the video. Great if reading subtitles is hard for you, you watch videos in another
 language or you want to listen while doing something else.
 

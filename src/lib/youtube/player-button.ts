@@ -12,42 +12,48 @@ const STYLE_ID = 'video-reader-player-style';
 const TOAST_ID = 'video-reader-toast';
 
 /**
- * Colores sobre el reproductor de YouTube. tokens.css no se carga en la página de YouTube, así que
- * aquí van fijos: blanco como los iconos nativos y el acento del tema oscuro (contraste ≥ 3:1 sobre
- * la barra negra).
+ * Colores de Vozía sobre el reproductor. tokens.css no se carga en la página de YouTube, así que
+ * aquí van fijos: glifo blanco, relleno teal al leer (contraste ≥ 3:1 con la barra negra), anillo
+ * de foco teal claro y punto ámbar cuando hace falta encender CC.
  */
 const PLAYER_COLORS = {
   icon: '#fff',
-  accent: '#f09a78',
-  overlay: 'rgba(28,28,28,.9)',
-  toast: 'rgba(28,28,28,.88)',
+  idle: 'rgba(255,255,255,.1)',
+  hover: 'rgba(255,255,255,.2)',
+  active: '#0e7c7b',
+  activeHover: '#0b6665',
+  focus: '#3db5b3',
+  warn: '#e0a100',
+  tipBg: '#fff',
+  tipText: '#1b1f24',
+  toast: 'rgba(15,18,22,.9)',
 } as const;
 
-// Encendido: altavoz relleno con ondas. Apagado: altavoz hueco tachado. Formas distintas, no
-// solo color, para distinguir el estado sin depender del color.
-const ICON_ON = [
-  `<svg viewBox="0 0 36 36" width="100%" height="100%" aria-hidden="true" focusable="false">`,
-  `<path fill="${PLAYER_COLORS.icon}" d="M9 15v6h4.5l6 5V10l-6 5H9z"/>`,
-  `<path fill="none" stroke="${PLAYER_COLORS.icon}" stroke-width="2.2" stroke-linecap="round" d="M23 14.5a5 5 0 0 1 0 7M26 11.5a9 9 0 0 1 0 13"/>`,
-  `</svg>`,
-].join('');
-const ICON_OFF = [
-  `<svg viewBox="0 0 36 36" width="100%" height="100%" aria-hidden="true" focusable="false">`,
-  `<path fill="none" stroke="${PLAYER_COLORS.icon}" stroke-width="2" stroke-linejoin="round" d="M10 16v4h4l5 4V12l-5 4h-4z"/>`,
-  `<path stroke="${PLAYER_COLORS.icon}" stroke-width="2.2" stroke-linecap="round" d="M23 15l6 6M29 15l-6 6"/>`,
-  `</svg>`,
+/** El glifo del isotipo (bocadillo con ondas). Igual encendido y apagado: el estado lo da el
+ * relleno del botón y `aria-pressed`. */
+const ICON = [
+  `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="${PLAYER_COLORS.icon}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">`,
+  '<path d="M4.5 4.5h9a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3H10l-4 3.5v-3.5H4.5a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3zM6 9.5v1.5M9 8v4.5M12 9v2.5M19.5 8v5M22.5 9.5v2"/>',
+  '</svg>',
 ].join('');
 
+const FONT = 'Inter,Roboto,Arial,sans-serif';
+const B = `#${PLAYER_BUTTON_ID}`;
 const CSS = `
-#${PLAYER_BUTTON_ID}{position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:top;width:48px;height:100%;padding:0 6px;border:none;background:none;cursor:pointer;opacity:.9}
-#${PLAYER_BUTTON_ID}:hover{opacity:1}
-#${PLAYER_BUTTON_ID}[aria-pressed="true"]::after{content:"";position:absolute;left:12px;right:12px;bottom:8px;height:3px;border-radius:2px;background:${PLAYER_COLORS.accent}}
-#${PLAYER_BUTTON_ID}:focus-visible{outline:3px solid ${PLAYER_COLORS.accent};outline-offset:-3px;border-radius:4px}
-#${PLAYER_BUTTON_ID} .vr-tip{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 9px;border-radius:4px;background:${PLAYER_COLORS.overlay};color:${PLAYER_COLORS.icon};font:500 13px/1.3 Roboto,Arial,sans-serif;pointer-events:none;opacity:0;transition:opacity .1s}
-#${PLAYER_BUTTON_ID}:hover .vr-tip,#${PLAYER_BUTTON_ID}:focus-visible .vr-tip{opacity:1}
-#${TOAST_ID}{position:absolute;top:12%;left:50%;transform:translateX(-50%);z-index:70;max-width:80%;padding:8px 14px;border-radius:6px;background:${PLAYER_COLORS.toast};color:${PLAYER_COLORS.icon};font:500 15px/1.3 Roboto,Arial,sans-serif;pointer-events:none;opacity:0;transition:opacity .15s}
+${B}{position:relative;display:inline-flex;align-items:center;justify-content:center;vertical-align:top;width:48px;height:100%;padding:0;border:none;background:none;cursor:pointer;outline:none}
+${B} .vr-face{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:${PLAYER_COLORS.idle};transition:background .12s;pointer-events:none}
+${B}:hover .vr-face{background:${PLAYER_COLORS.hover}}
+${B}[aria-pressed="true"] .vr-face{background:${PLAYER_COLORS.active}}
+${B}[aria-pressed="true"]:hover .vr-face{background:${PLAYER_COLORS.activeHover}}
+${B}:focus-visible .vr-face{box-shadow:0 0 0 2px ${PLAYER_COLORS.focus}}
+${B} .vr-dot{position:absolute;top:calc(50% - 22px);right:2px;width:9px;height:9px;border-radius:50%;background:${PLAYER_COLORS.warn};box-shadow:0 0 0 2px rgba(0,0,0,.6);display:none}
+${B}[data-needs-cc="true"] .vr-dot{display:block}
+${B} .vr-tip{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:7px 12px;border-radius:8px;background:${PLAYER_COLORS.tipBg};color:${PLAYER_COLORS.tipText};font:600 13px/1.3 ${FONT};box-shadow:0 4px 16px rgba(0,0,0,.3);pointer-events:none;opacity:0;transition:opacity .1s}
+${B} .vr-tip::after{content:"";position:absolute;top:100%;left:50%;margin-left:-6px;border:6px solid transparent;border-top-color:${PLAYER_COLORS.tipBg}}
+${B}:hover .vr-tip,${B}:focus-visible .vr-tip{opacity:1}
+#${TOAST_ID}{position:absolute;top:12%;left:50%;transform:translateX(-50%);z-index:70;max-width:80%;padding:8px 14px;border-radius:999px;background:${PLAYER_COLORS.toast};color:${PLAYER_COLORS.icon};font:600 14px/1.3 ${FONT};pointer-events:none;opacity:0;transition:opacity .15s}
 #${TOAST_ID}.vr-show{opacity:1}
-@media (prefers-reduced-motion:reduce){#${PLAYER_BUTTON_ID} .vr-tip,#${TOAST_ID}{transition:none}}
+@media (prefers-reduced-motion:reduce){${B} .vr-tip,${B} .vr-face,#${TOAST_ID}{transition:none}}
 `;
 
 export interface PlayerButtonOptions {
@@ -60,10 +66,11 @@ export class PlayerButton {
   readonly #doc: Document;
   readonly #button: HTMLButtonElement;
   readonly #tip: HTMLSpanElement;
-  readonly #icon: HTMLSpanElement;
+  readonly #face: HTMLSpanElement;
   readonly #timer: ReturnType<typeof setInterval>;
   #toastTimer: ReturnType<typeof setTimeout> | undefined;
   #enabled = false;
+  #needsCc = false;
 
   constructor(doc: Document, opts: PlayerButtonOptions) {
     this.#doc = doc;
@@ -75,14 +82,18 @@ export class PlayerButton {
       e.stopPropagation(); // que el reproductor no lo tome como clic de pausa
       opts.onToggle();
     });
-    this.#icon = doc.createElement('span');
-    this.#icon.style.cssText = 'display:block;width:36px;height:36px;pointer-events:none';
+    this.#face = doc.createElement('span');
+    this.#face.className = 'vr-face';
+    this.#face.innerHTML = ICON;
+    const dot = doc.createElement('span');
+    dot.className = 'vr-dot';
     this.#tip = doc.createElement('span');
     this.#tip.className = 'vr-tip';
     this.#tip.setAttribute('aria-hidden', 'true'); // el nombre accesible ya es aria-label
-    button.append(this.#icon, this.#tip);
+    button.append(this.#face, dot, this.#tip);
     this.#button = button;
     this.setEnabled(false);
+    this.setNeedsCc(false);
     this.#mount();
     this.#timer = setInterval(() => this.#mount(), opts.checkEveryMs ?? 1_000);
   }
@@ -98,7 +109,21 @@ export class PlayerButton {
     this.#button.setAttribute('aria-label', action);
     this.#button.dataset.state = enabled ? 'on' : 'off';
     this.#tip.textContent = action;
-    this.#icon.innerHTML = enabled ? ICON_ON : ICON_OFF;
+  }
+
+  /**
+   * Encendido pero sin sonar porque la lectura solo va con CC y está apagado: punto ámbar y la
+   * explicación como descripción accesible.
+   */
+  setNeedsCc(needsCc: boolean): void {
+    this.#needsCc = needsCc;
+    this.#button.dataset.needsCc = String(needsCc);
+    if (needsCc) this.#button.setAttribute('aria-description', t('player.ccOnlyHint'));
+    else this.#button.removeAttribute('aria-description');
+  }
+
+  get needsCc(): boolean {
+    return this.#needsCc;
   }
 
   get enabled(): boolean {

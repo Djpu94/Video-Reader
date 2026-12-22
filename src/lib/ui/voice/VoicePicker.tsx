@@ -38,7 +38,13 @@ export function VoicePicker({
   }, [open, initialLang]);
 
   return (
-    <Modal open={open} title={t('voice.picker.title')} onClose={onClose} testId="voice-picker">
+    <Modal
+      open={open}
+      title={t('voice.picker.title')}
+      subtitle={t('voice.picker.subtitle')}
+      onClose={onClose}
+      testId="voice-picker"
+    >
       <VoiceList
         voices={voices}
         lang={lang}

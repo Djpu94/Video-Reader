@@ -22,6 +22,8 @@ export async function launch(userDataDir: string, lang = 'es-ES'): Promise<Brows
   return chromium.launchPersistentContext(userDataDir, {
     // Idioma de la interfaz de Chrome: el de chrome.i18n (los textos de los tests están en español).
     locale: lang,
+    // En Linux Chrome ignora --lang y toma el idioma del entorno; en Windows usa --lang.
+    env: { ...process.env, LANGUAGE: lang },
     channel: 'chromium', // el headless nuevo admite extensiones
     headless: !process.env.HEADED,
     args: [
